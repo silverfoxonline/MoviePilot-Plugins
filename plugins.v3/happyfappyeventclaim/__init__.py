@@ -65,7 +65,7 @@ class HappyFappyEventClaim(_PluginBase):
     plugin_name = "HP活动奖励自动领取"
     plugin_desc = "领取 HappyFappy 活动礼物并展示领取记录"
     plugin_icon = "https://www.happyfappy.net/favicon.ico"
-    plugin_version = "3.0.0"
+    plugin_version = "3.0.1"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "happyfappyeventclaim_"
@@ -226,11 +226,12 @@ class HappyFappyEventClaim(_PluginBase):
 
     @staticmethod
     def _notification_text(record: dict, snapshot: dict) -> str:
-        has_data = "history" in snapshot
+        days = snapshot.get("days") or []
+        has_data = bool(days)
         lines = ["📋 获取到 1 个活动" if has_data else "📋 活动数据未获取", "━━━━━━━━━━━━━━",
                  f"🎉 {snapshot.get('title') or 'HP Advent Calendar'}", "❔ 状态：未知",
                  f"✨ 本次执行：{record.get('status') or '未知'}", f"🎁 领取内容：{record.get('reward') or '—'}"]
-        lines.append(f"📊 已领取 {len(snapshot['history'])}/过期 —/待开放 —" if has_data else "📊 已领取/过期/待开放：暂无数据")
+        lines.append(f"📊 总天数 {len(days)} / 已领取 {sum(d.get('status') == '已领取' for d in days)} / 待开放 {sum(d.get('status') == '待开放' for d in days)} / 未知 {sum(d.get('status') == '状态未知' for d in days)}" if has_data else "📊 活动天数/领取状态：暂无数据")
         if record.get("status") == "失败":
             lines.append(f"⚠️ 失败原因：{record.get('message') or '未知错误'}")
         lines.append("━━━━━━━━━━━━━━")
@@ -266,12 +267,22 @@ class HappyFappyEventClaim(_PluginBase):
         snapshot = self.get_data("snapshot") or {}
         logs = list(reversed(self.get_data("logs") or []))[:10]
         history = snapshot.get("history") or []
+        days = snapshot.get("days") or []
         latest = logs[0] if logs else {}
         return [
             {"component": "div", "props": {"class": "text-h5 font-weight-bold mt-2 mb-4"}, "text": "🎉 " + (snapshot.get("title") or "HP Advent Calendar")},
             {"component": "a", "props": {"href": self.URL, "target": "_blank", "rel": "noopener noreferrer"}, "text": "查看站点活动页面"},
             {"component": "VAlert", "props": {"type": "error" if latest.get("status") == "失败" else "info", "variant": "tonal", "class": "my-4", "title": "最近执行：" + (latest.get("status") or "尚未执行"), "text": " · ".join(filter(None, [latest.get("time"), latest.get("message"), latest.get("reward")]))}},
-            {"component": "VAlert", "props": {"type": "success", "variant": "tonal", "title": "已领取奖励", "text": str(len(history))}},
+            {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "sm": 6, "md": 3}, "content": [
+                {"component": "VAlert", "props": {"type": color, "variant": "tonal", "title": title, "text": str(value) if days else "—"}}]}
+                for title, value, color in (("活动总天数", len(days), "info"),
+                    ("已领取", sum(d.get("status") == "已领取" for d in days), "success"),
+                    ("待开放", sum(d.get("status") == "待开放" for d in days), "info"),
+                    ("状态未知", sum(d.get("status") == "状态未知" for d in days), "warning"))]},
+            {"component": "div", "props": {"class": "text-h6 mt-4 mb-2"}, "text": "每日状态"},
+            {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 4}, "content": [
+                self._table(("日期", "状态"), [(d.get("date"), d.get("status")) for d in group])]}
+                for group in (days[:10], days[10:20], days[20:]) if group]},
             {"component": "div", "props": {"class": "text-h6 mt-4 mb-2"}, "text": "站点领取记录"},
             self._table(("日期", "奖励"), [(r["date"], r["reward"]) for r in history]),
             {"component": "div", "props": {"class": "text-h6 mt-4 mb-2"}, "text": "执行历史（最近 10 条）"},

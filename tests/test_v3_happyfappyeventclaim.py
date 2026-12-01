@@ -48,6 +48,19 @@ class HappyFappyTest(unittest.TestCase):
         data = json.loads((ROOT / "package.v3.json").read_text(encoding="utf-8"))
         self.assertEqual(data["HappyFappyEventClaim"]["version"], Plugin.plugin_version)
 
+    def test_calendar_counts_in_page_and_notification(self):
+        days = [{"date": "2026-12-01", "status": "已领取"}] + [
+            {"date": f"2026-12-{i:02}", "status": "待开放"} for i in range(2, 25)]
+        snapshot = {"title": "Test", "days": days, "history": [{"date": "2026-12-01", "reward": "100 credits"}]}
+        plugin = Plugin()
+        plugin.get_data = lambda key: {"snapshot": snapshot, "logs": []}.get(key)
+        text = str(plugin.get_page())
+        self.assertIn("活动总天数", text)
+        self.assertIn("'text': '24'", text)
+        self.assertIn("'text': '23'", text)
+        notification = plugin._notification_text({"status": "已领取"}, snapshot)
+        self.assertIn("总天数 24 / 已领取 1 / 待开放 23 / 未知 0", notification)
+
 
 if __name__ == "__main__":
     unittest.main()
