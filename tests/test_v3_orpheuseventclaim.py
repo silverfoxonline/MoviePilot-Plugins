@@ -95,6 +95,16 @@ class OpsTest(unittest.TestCase):
         self.assertIn("━━━━━━━━━━━━━━", text)
         self.assertIn("暂无数据", Plugin._notification_text(record, {}))
 
+    def test_page_displays_known_rewards_without_inventing_calendar(self):
+        plugin = Plugin()
+        snapshot = {"history": [{"date": "2026-12-01 01:52", "reward": "Add 250 MiB to your upload stats"}]}
+        plugin.get_data = lambda key: {"snapshot": snapshot, "logs": []}.get(key)
+        page = str(plugin.get_page())
+        self.assertIn("活动总天数", page)
+        self.assertIn("完整活动天数未知", page)
+        self.assertIn("250 MiB", page)
+        self.assertIn("本活动执行历史", page)
+
     def test_unverified_post_is_failure_and_never_replayed(self):
         session = Mock()
         session.get.side_effect = [types.SimpleNamespace(status_code=200, text=READY), types.SimpleNamespace(status_code=200, text=READY)]

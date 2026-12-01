@@ -10,6 +10,8 @@ https://github.com/silverfoxonline/MoviePilot-Plugins
 
 ## 插件
 
+BLU、SP、ATH、OPS 和 HP 活动奖励插件的设置页、统计页和通知应尽量保持一致；各站点未提供或无法确认的数据保留未知，不推测填充。
+
 ### HP活动奖励自动领取（MoviePilot V3，初版）
 
 解析 HappyFappy 活动日历，仅尝试提交活动页面中明确标记的本站 POST 领奖表单，提交后核验原日期的已领取状态。站点每天 00:00 UTC 重置。领取前表单和真实自动领取尚未验证；表单不满足安全检查时会停止并报错。默认关闭。

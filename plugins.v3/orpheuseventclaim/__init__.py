@@ -20,7 +20,7 @@ class OrpheusEventClaim(_PluginBase):
     plugin_name = "OPS活动奖励自动领取"
     plugin_desc = "领取 Orpheus 活动礼物并展示领取记录"
     plugin_icon = "https://orpheus.network/favicon.ico"
-    plugin_version = "3.0.2"
+    plugin_version = "3.0.3"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "orpheuseventclaim_"
@@ -235,17 +235,70 @@ class OrpheusEventClaim(_PluginBase):
         snapshot = self.get_data("snapshot") or {}
         logs = list(reversed(self.get_data("logs") or []))[:10]
         history = snapshot.get("history") or []
+        days = snapshot.get("days") or []
         latest = logs[0] if logs else {}
-        return [
-            {"component": "div", "props": {"class": "text-h5 font-weight-bold mt-2 mb-4"}, "text": "🎉 " + (snapshot.get("title") or "OPS Advent Calendar")},
+        status = latest.get("status") or "尚未执行"
+        known_days = bool(days)
+        received = sum(day.get("status") == "已领取" for day in days) if known_days else len(history)
+        counts = [("活动总天数", len(days) if known_days else "—", "info"),
+                  ("已领取", received if known_days or "history" in snapshot else "—", "success"),
+                  ("已过期未领", "—", "error"),
+                  ("今日待领取", sum(day.get("status") == "今日待领取" for day in days) if known_days else "—", "warning"),
+                  ("待开放", sum(day.get("status") == "待开放" for day in days) if known_days else "—", "info")]
+        if known_days:
+            counts.append(("状态未知", sum(day.get("status") == "状态未知" for day in days), "warning"))
+        page = [
+            {"component": "div", "props": {"class": "text-h5 font-weight-bold mt-2 mb-4"}, "text": "🎉 " + (snapshot.get("title") or self.plugin_name)},
             {"component": "a", "props": {"href": self.URL, "target": "_blank", "rel": "noopener noreferrer"}, "text": "查看站点活动页面"},
-            {"component": "VAlert", "props": {"type": "error" if latest.get("status") == "失败" else "info", "variant": "tonal", "class": "my-4", "title": "最近执行：" + (latest.get("status") or "尚未执行"), "text": " · ".join(filter(None, [latest.get("time"), latest.get("message"), latest.get("reward")]))}},
-            {"component": "VAlert", "props": {"type": "success", "variant": "tonal", "title": "已领取奖励", "text": str(len(history))}},
-            {"component": "div", "props": {"class": "text-h6 mt-4 mb-2"}, "text": "站点领取记录"},
-            self._table(("日期", "奖励"), [(r["date"], r["reward"]) for r in history]),
-            {"component": "div", "props": {"class": "text-h6 mt-4 mb-2"}, "text": "执行历史（最近 10 条）"},
-            self._table(("时间", "结果", "奖励", "说明"), [(r.get("time"), r.get("status"), r.get("reward"), r.get("message")) for r in logs]),
+            {"component": "VAlert", "props": {"type": "error" if status == "失败" else "success" if status == "成功" else "info", "variant": "tonal", "class": "my-4", "title": "最近执行：" + status, "text": " · ".join(filter(None, [latest.get("time"), latest.get("message"), latest.get("reward")]))}},
+            {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "sm": 6, "md": 2}, "content": [{"component": "VAlert", "props": {"type": color, "variant": "tonal", "title": title, "text": str(value)}}]} for title, value, color in counts]},
+            {"component": "div", "props": {"class": "text-h6 font-weight-bold mt-4 mb-2"}, "text": "奖励总计"},
+            {"component": "div", "props": {"class": "text-body-2 mb-2"}, "text": "仅汇总缓存中包含具体内容的奖励；站点未提供的历史奖励不计入。"},
         ]
+        totals = {}
+        for item in history:
+            reward = (item.get("reward") or "").strip()
+            if not reward:
+                continue
+            credits = re.fullmatch(r"([\d,]+)\s+credits?", reward, re.I)
+            upload = re.fullmatch(r"Add\s+([\d,.]+)\s+(KiB|MiB|GiB|TiB|KB|MB|GB|TB)\s+to your upload stats", reward, re.I)
+            if credits:
+                totals["Credits"] = totals.get("Credits", 0) + int(credits.group(1).replace(",", ""))
+            elif upload:
+                unit = upload.group(2).lower()
+                power = {"kb": 1, "mb": 2, "gb": 3, "tb": 4, "kib": 1, "mib": 2, "gib": 3, "tib": 4}[unit]
+                totals["上传量（字节）"] = totals.get("上传量（字节）", 0) + float(upload.group(1).replace(",", "")) * (1024 if "i" in unit else 1000) ** power
+            else:
+                totals[reward] = totals.get(reward, 0) + 1
+        if totals:
+            cards = []
+            for label, value in totals.items():
+                if label == "上传量（字节）":
+                    unit = "B"
+                    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+                        if value < 1024 or unit == "TiB":
+                            break
+                        value /= 1024
+                    label, display = "上传量", f"{value:g} {unit}"
+                elif label == "Credits":
+                    display = f"{value:,}"
+                else:
+                    display = f"× {value}"
+                cards.append({"component": "VCol", "props": {"cols": 12, "sm": 6, "md": 3}, "content": [{"component": "VAlert", "props": {"type": "success", "variant": "tonal", "title": label, "text": display}}]})
+            page.append({"component": "VRow", "content": cards})
+        else:
+            page.append({"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "暂无已知奖励内容。"}})
+        rewards = {item.get("date", "")[:10]: item.get("reward", "") for item in history}
+        rows = [(day.get("date"), f"{day.get('status') or '状态未知'} {rewards.get((day.get('date') or '')[:10], '')}") for day in days]
+        if not days:
+            rows = [(item.get("date"), "已领取 " + (item.get("reward") or "")) for item in history]
+        page.append({"component": "div", "props": {"class": "text-h6 font-weight-bold mt-4 mb-2"}, "text": "每日状态" if days else "已领取记录（完整活动天数未知）"})
+        if rows:
+            page.append({"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 4}, "content": [self._table(("日期", "状态 / 奖励"), group)]} for group in (rows[:10], rows[10:20], rows[20:]) if group]})
+        else:
+            page.append({"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "暂无每日状态缓存。"}})
+        page.extend([{"component": "div", "props": {"class": "text-h6 font-weight-bold mt-4 mb-2"}, "text": "本活动执行历史（最近 10 条）"}, self._table(("时间", "结果", "本次奖励", "说明"), [(r.get("time"), r.get("status"), r.get("reward"), r.get("message")) for r in logs])])
+        return page
 
     def get_command(self) -> List[Dict[str, Any]]:
         return []
