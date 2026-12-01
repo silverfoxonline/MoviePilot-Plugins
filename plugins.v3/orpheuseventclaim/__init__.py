@@ -20,7 +20,7 @@ class OrpheusEventClaim(_PluginBase):
     plugin_name = "OPS活动奖励自动领取"
     plugin_desc = "领取 Orpheus 活动礼物并展示领取记录"
     plugin_icon = "https://orpheus.network/favicon.ico"
-    plugin_version = "3.0.1"
+    plugin_version = "3.0.2"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "orpheuseventclaim_"
@@ -189,9 +189,21 @@ class OrpheusEventClaim(_PluginBase):
             logger.info(f"[OrpheusEventClaim] {record['status']}：{record['message']}")
             if self._notify and (onlyonce or record["status"] in ("成功", "失败")):
                 self.post_message(mtype=MessageType.SiteMessage, title="【🎁 OPS活动奖励】",
-                                  text=f"🎉 {result.get('title', 'OPS Advent Calendar')}\n━━━━━━━━━━━━━━\n✨ 本次执行：{record['status']}\n🎁 领取内容：{record['reward'] or '—'}\n📋 {record['message']}")
+                                  text=self._notification_text(record, result))
         finally:
             self._lock.release()
+
+    @staticmethod
+    def _notification_text(record: dict, snapshot: dict) -> str:
+        has_data = "history" in snapshot
+        lines = ["📋 获取到 1 个活动" if has_data else "📋 活动数据未获取", "━━━━━━━━━━━━━━",
+                 f"🎉 {snapshot.get('title') or 'OPS Advent Calendar'}", "❔ 状态：未知",
+                 f"✨ 本次执行：{record.get('status') or '未知'}", f"🎁 领取内容：{record.get('reward') or '—'}"]
+        lines.append(f"📊 已领取 {len(snapshot['history'])}/过期 —/待开放 —" if has_data else "📊 已领取/过期/待开放：暂无数据")
+        if record.get("status") == "失败":
+            lines.append(f"⚠️ 失败原因：{record.get('message') or '未知错误'}")
+        lines.append("━━━━━━━━━━━━━━")
+        return "\n".join(lines)
 
     def get_form(self) -> Tuple[List[dict], Dict[str, Any]]:
         fields = [("VSwitch", "enabled", "启用插件"), ("VSwitch", "onlyonce", "立即运行一次"),
