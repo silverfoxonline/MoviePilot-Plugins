@@ -20,7 +20,7 @@ class OrpheusEventClaim(_PluginBase):
     plugin_name = "OPS活动奖励自动领取"
     plugin_desc = "领取 Orpheus 活动礼物并展示领取记录"
     plugin_icon = "https://orpheus.network/favicon.ico"
-    plugin_version = "3.0.0"
+    plugin_version = "3.0.1"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "orpheuseventclaim_"
@@ -198,10 +198,19 @@ class OrpheusEventClaim(_PluginBase):
                   ("VSwitch", "notify", "成功或失败时通知（立即运行也通知）"), ("VCronField", "cron", "执行周期")]
         return [{"component": "VForm", "content": [
             {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [
-                {"component": component, "props": {"model": model, "label": label}}]} for component, model, label in fields]},
-            {"component": "VTextField", "props": {"model": "random_delay", "label": "随机延迟（分钟）", "type": "number", "min": 0, "max": 60}},
-            {"component": "VTextField", "props": {"model": "cookie", "label": "OPS Cookie（可选）", "type": "password", "hint": "留空使用 MoviePilot 中的 OPS 站点 Cookie"}},
-            {"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": f"Cron 使用 MoviePilot 时区 {settings.TZ}；领取日期以 OPS 网页日期为准。详情仅显示缓存。"}}
+                {"component": component, "props": {"model": model, "label": label, **({"placeholder": self.DEFAULT_CRON} if model == "cron" else {})}}] + (
+                    [{"component": "div", "props": {"class": "text-body-2 mt-2"}, "text": f"当前时区: {settings.TZ}；领取日期以 OPS 页面为准。"}]
+                    if model == "cron" else [])} for component, model, label in fields]},
+            {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [
+                {"component": "VTextField", "props": {"model": "random_delay", "label": "随机延迟（分钟）", "type": "number", "min": 0, "max": 60,
+                    "hint": "Cron 到点后随机延迟 0～N 分钟；0 表示关闭。"}}]},
+                {"component": "VCol", "props": {"cols": 12, "md": 9}, "content": [
+                    {"component": "div", "props": {"class": "text-body-2 mt-2"}, "text": "OPS 活动详情页"},
+                    {"component": "a", "props": {"href": self.URL, "target": "_blank", "rel": "noopener noreferrer"}, "text": self.URL}]}]},
+            {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12}, "content": [
+                {"component": "VTextField", "props": {"model": "cookie", "label": "OPS Cookie（可选）", "type": "password",
+                    "placeholder": "留空则读取 MoviePilot 的 OPS 站点 Cookie", "hint": "填写后优先使用此 Cookie；不会写入插件日志或领取历史。"}}]}]},
+            {"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "仅定时或立即运行时访问 OPS；打开详情页只读取本地缓存。已领取时读取活动页面一次；需要领取时提交后重新读取核验。随机延迟只影响 Cron 定时任务。"}}
         ]}], {"enabled": False, "onlyonce": False, "notify": True, "cron": self.DEFAULT_CRON, "random_delay": 0, "cookie": ""}
 
     @staticmethod
