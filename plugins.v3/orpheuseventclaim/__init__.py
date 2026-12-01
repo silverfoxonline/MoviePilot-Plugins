@@ -1,0 +1,233 @@
+"""Orpheus 活动礼物领取；详情页只读取缓存。"""
+import datetime
+import re
+import threading
+from typing import Any, Dict, List, Tuple
+
+import pytz
+import requests
+from lxml import etree
+from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.date import DateTrigger
+from app.db.oper.site import SiteOper
+from app.schemas.types import MessageType
+from app.sdk.config import settings
+from app.sdk.logging import logger
+from app.sdk.plugin import _PluginBase
+
+
+class OrpheusEventClaim(_PluginBase):
+    plugin_name = "OPS活动奖励自动领取"
+    plugin_desc = "领取 Orpheus 活动礼物并展示领取记录"
+    plugin_icon = "https://orpheus.network/favicon.ico"
+    plugin_version = "3.0.0"
+    plugin_author = "silverfoxonline"
+    author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
+    plugin_config_prefix = "orpheuseventclaim_"
+    plugin_order = 14
+    auth_level = 1
+
+    URL = "https://orpheus.network/gift.php"
+    DEFAULT_CRON = "5 9 * * *"
+    _enabled = False
+    _onlyonce = False
+    _notify = True
+    _cookie = ""
+    _cron = DEFAULT_CRON
+    _random_delay = 0
+    _lock = threading.Lock()
+
+    def init_plugin(self, config: dict = None):
+        config = config or {}
+        self._enabled = bool(config.get("enabled", False))
+        self._onlyonce = bool(config.get("onlyonce", False))
+        self._notify = bool(config.get("notify", True))
+        self._cookie = (config.get("cookie") or "").strip()
+        self._cron = config.get("cron") or self.DEFAULT_CRON
+        try:
+            self._random_delay = min(60, max(0, int(config.get("random_delay", 0))))
+        except (TypeError, ValueError):
+            self._random_delay = 0
+
+    @staticmethod
+    def _now():
+        return datetime.datetime.now(pytz.timezone(settings.TZ))
+
+    def get_state(self) -> bool:
+        return self._enabled or self._onlyonce or bool((self.get_config() or {}).get("onlyonce"))
+
+    def get_service(self) -> List[Dict[str, Any]]:
+        services = []
+        if (self.get_config() or {}).get("onlyonce", self._onlyonce):
+            services.append({"id": "OrpheusEventClaimOnce", "name": "OPS活动奖励立即领取",
+                             "trigger": DateTrigger(run_date=self._now() + datetime.timedelta(seconds=3), timezone=settings.TZ),
+                             "func": self.claim_rewards, "func_kwargs": {"onlyonce": True},
+                             "kwargs": {"misfire_grace_time": 300}})
+        if self._enabled:
+            try:
+                trigger = CronTrigger.from_crontab(self._cron, timezone=settings.TZ)
+                trigger.jitter = self._random_delay * 60
+                services.append({"id": "OrpheusEventClaim", "name": self.plugin_name,
+                                 "trigger": trigger, "func": self.claim_rewards, "kwargs": {}})
+            except (ValueError, TypeError):
+                logger.error("[OrpheusEventClaim] Cron 配置无效")
+        return services
+
+    def stop_service(self):
+        pass
+
+    @staticmethod
+    def _parse(page: str) -> dict:
+        root = etree.HTML(page or "")
+        if root is None or root.xpath("//input[@type='password']"):
+            raise ValueError("无法读取活动页面，请检查 OPS Cookie")
+        content = root.xpath("//*[@id='content']")
+        if not content:
+            raise ValueError("未识别到活动内容")
+        headings = content[0].xpath(".//h1")
+        title = " ".join(headings[0].itertext()).strip() if headings else ""
+        if not re.search(r"\bAdvent Calendar\b", title, re.I):
+            raise ValueError("未识别到 Advent Calendar 活动，可能活动已结束或页面已变化")
+        footer = " ".join(root.xpath("//div[@id='footer']//text()"))
+        date_match = re.search(r"\bDate:\s*(\d{4}-\d{2}-\d{2})\b", footer)
+        site_date = date_match.group(1) if date_match else ""
+        try:
+            datetime.date.fromisoformat(site_date)
+        except ValueError:
+            raise ValueError("活动页缺少有效站点日期，无法安全领取")
+        history = []
+        for row in root.xpath("//table[@id='gift-event-detail']//tr[td]"):
+            cells = [" ".join(" ".join(c.itertext()).split()) for c in row.xpath("./td")]
+            if len(cells) >= 2 and re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2}(?::\d{2})?)?", cells[0]):
+                history.append({"date": cells[0], "reward": cells[1]})
+        boxes = root.xpath("//*[@id='gift-box']")
+        claim = None
+        if len(boxes) == 1:
+            box = boxes[0]
+            bodies = root.xpath("//body[@data-auth][@data-id]")
+            data = {"d": box.get("data-d", ""), "i": box.get("data-i", ""), "s": box.get("data-s", "")}
+            if len(bodies) == 1:
+                data.update({"auth": bodies[0].get("data-auth", ""), "u": bodies[0].get("data-id", "")})
+            if all(data.get(k) for k in ("d", "i", "s", "auth", "u")) and data["d"] == site_date:
+                claim = data
+            else:
+                raise ValueError("礼物参数不完整或日期与站点日期不一致")
+        elif len(boxes) > 1:
+            raise ValueError("页面存在多个礼物，无法安全判断")
+        today = [row for row in history if row["date"][:10] == site_date]
+        if today and claim:
+            raise ValueError("页面同时显示今日已领取和可领取，停止以避免重复提交")
+        text = " ".join(content[0].itertext())
+        if claim:
+            status = "今日待领取"
+        elif today or re.search(r"Come back (?:tomorrow|in)", text, re.I):
+            status = "已领取" if today else "等待开放"
+        else:
+            raise ValueError("未识别礼物状态，请检查页面")
+        return {"title": title, "site_date": site_date, "history": history, "status": status, "claim": claim}
+
+    @classmethod
+    def _get_page(cls, session):
+        response = session.get(cls.URL, timeout=30, allow_redirects=False)
+        if response.status_code != 200:
+            raise ValueError(f"活动页请求失败（HTTP {response.status_code}），请检查 Cookie")
+        return cls._parse(response.text)
+
+    def _run(self):
+        site = SiteOper().get_by_domain("orpheus.network")
+        cookie = self._cookie or (site.cookie if site else "")
+        if not cookie:
+            raise ValueError("未填写 Cookie，MoviePilot 中也未找到 OPS 站点 Cookie")
+        with requests.Session() as session:
+            session.headers.update({"User-Agent": (site.ua if site else "") or settings.USER_AGENT,
+                                    "Referer": self.URL, "Origin": "https://orpheus.network"})
+            for part in cookie.split(";"):
+                name, sep, value = part.strip().partition("=")
+                if sep and name:
+                    session.cookies.set(name, value, domain="orpheus.network", path="/")
+            if site and site.proxy:
+                session.proxies.update(settings.PROXY or {})
+            before = self._get_page(session)
+            claim = before.pop("claim")
+            if not claim:
+                return {**before, "message": "当前没有可领取礼物", "reward": ""}
+            response = session.post(self.URL + "?action=open", files={k: (None, v) for k, v in claim.items()},
+                                    timeout=30, allow_redirects=False)
+            if response.status_code != 200:
+                raise ValueError(f"领取请求未确认（HTTP {response.status_code}）；下次运行先重新检查页面")
+            try:
+                result = response.json()
+            except ValueError:
+                raise ValueError("领取响应无法解析；下次运行先重新检查页面")
+            if result.get("status") != "success":
+                raise ValueError("站点未确认领取成功；请检查活动页面")
+            after = self._get_page(session)
+            after.pop("claim")
+            if not any(row["date"][:10] == before["site_date"] for row in after["history"]):
+                raise ValueError("站点返回成功，但领取记录未能核验原日期")
+            reward = next(row["reward"] for row in after["history"] if row["date"][:10] == before["site_date"])
+            return {**after, "status": "成功", "reward": reward, "message": "已通过活动记录核验领取"}
+
+    def claim_rewards(self, onlyonce: bool = False):
+        if not self._lock.acquire(blocking=False):
+            return
+        try:
+            if onlyonce:
+                config = self.get_config() or {}
+                if not config.get("onlyonce", self._onlyonce):
+                    return
+                self._onlyonce = False
+                self.update_config({**config, "onlyonce": False})
+            try:
+                result = self._run()
+                self.save_data("snapshot", result)
+            except Exception as err:
+                message = str(err) if isinstance(err, ValueError) else f"请求或处理异常（{type(err).__name__}）"
+                result = {"status": "失败", "message": message, "reward": ""}
+            record = {"time": self._now().strftime("%Y-%m-%d %H:%M:%S"), **{k: result.get(k, "") for k in ("status", "message", "reward")}}
+            self.save_data("logs", ((self.get_data("logs") or []) + [record])[-100:])
+            logger.info(f"[OrpheusEventClaim] {record['status']}：{record['message']}")
+            if self._notify and (onlyonce or record["status"] in ("成功", "失败")):
+                self.post_message(mtype=MessageType.SiteMessage, title="【🎁 OPS活动奖励】",
+                                  text=f"🎉 {result.get('title', 'OPS Advent Calendar')}\n━━━━━━━━━━━━━━\n✨ 本次执行：{record['status']}\n🎁 领取内容：{record['reward'] or '—'}\n📋 {record['message']}")
+        finally:
+            self._lock.release()
+
+    def get_form(self) -> Tuple[List[dict], Dict[str, Any]]:
+        fields = [("VSwitch", "enabled", "启用插件"), ("VSwitch", "onlyonce", "立即运行一次"),
+                  ("VSwitch", "notify", "成功或失败时通知（立即运行也通知）"), ("VCronField", "cron", "执行周期")]
+        return [{"component": "VForm", "content": [
+            {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [
+                {"component": component, "props": {"model": model, "label": label}}]} for component, model, label in fields]},
+            {"component": "VTextField", "props": {"model": "random_delay", "label": "随机延迟（分钟）", "type": "number", "min": 0, "max": 60}},
+            {"component": "VTextField", "props": {"model": "cookie", "label": "OPS Cookie（可选）", "type": "password", "hint": "留空使用 MoviePilot 中的 OPS 站点 Cookie"}},
+            {"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": f"Cron 使用 MoviePilot 时区 {settings.TZ}；领取日期以 OPS 网页日期为准。详情仅显示缓存。"}}
+        ]}], {"enabled": False, "onlyonce": False, "notify": True, "cron": self.DEFAULT_CRON, "random_delay": 0, "cookie": ""}
+
+    @staticmethod
+    def _table(headers, rows):
+        return {"component": "VTable", "props": {"density": "compact"}, "content": [
+            {"component": "thead", "content": [{"component": "tr", "content": [{"component": "th", "text": h} for h in headers]}]},
+            {"component": "tbody", "content": [{"component": "tr", "content": [{"component": "td", "text": str(v or "—")} for v in row]} for row in rows]}]}
+
+    def get_page(self) -> List[dict]:
+        snapshot = self.get_data("snapshot") or {}
+        logs = list(reversed(self.get_data("logs") or []))[:10]
+        history = snapshot.get("history") or []
+        latest = logs[0] if logs else {}
+        return [
+            {"component": "div", "props": {"class": "text-h5 font-weight-bold mt-2 mb-4"}, "text": "🎉 " + (snapshot.get("title") or "OPS Advent Calendar")},
+            {"component": "a", "props": {"href": self.URL, "target": "_blank", "rel": "noopener noreferrer"}, "text": "查看站点活动页面"},
+            {"component": "VAlert", "props": {"type": "error" if latest.get("status") == "失败" else "info", "variant": "tonal", "class": "my-4", "title": "最近执行：" + (latest.get("status") or "尚未执行"), "text": " · ".join(filter(None, [latest.get("time"), latest.get("message"), latest.get("reward")]))}},
+            {"component": "VAlert", "props": {"type": "success", "variant": "tonal", "title": "已领取奖励", "text": str(len(history))}},
+            {"component": "div", "props": {"class": "text-h6 mt-4 mb-2"}, "text": "站点领取记录"},
+            self._table(("日期", "奖励"), [(r["date"], r["reward"]) for r in history]),
+            {"component": "div", "props": {"class": "text-h6 mt-4 mb-2"}, "text": "执行历史（最近 10 条）"},
+            self._table(("时间", "结果", "奖励", "说明"), [(r.get("time"), r.get("status"), r.get("reward"), r.get("message")) for r in logs]),
+        ]
+
+    def get_command(self) -> List[Dict[str, Any]]:
+        return []
+
+    def get_api(self) -> List[Dict[str, Any]]:
+        return []
