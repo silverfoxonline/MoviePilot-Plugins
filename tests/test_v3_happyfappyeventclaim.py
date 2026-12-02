@@ -49,7 +49,7 @@ class HappyFappyTest(unittest.TestCase):
         self.assertEqual(data["HappyFappyEventClaim"]["version"], Plugin.plugin_version)
 
     def test_simplified_reward_and_status_tooltip(self):
-        self.assertEqual(Plugin._reward_display("You got a piece of coal! Coal collected: 6"), "煤炭 × 1")
+        self.assertEqual(Plugin._reward_display("You got a piece of coal! Coal collected: 6"), "You got a piece of coal! Coal collected: 6")
         self.assertEqual(Plugin._reward_display("15,000 credits"), "Credits 15,000")
         self.assertEqual(Plugin._reward_display("2 Freeleech tokens"), "FL Token 2")
         self.assertEqual(Plugin._reward_display("10 GiB upload credit"), "上传量 10 GiB")

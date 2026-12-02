@@ -65,7 +65,7 @@ class HappyFappyEventClaim(_PluginBase):
     plugin_name = "HP活动奖励自动领取"
     plugin_desc = "领取 HappyFappy 活动礼物并展示领取记录"
     plugin_icon = "https://www.happyfappy.net/favicon.ico"
-    plugin_version = "3.0.4"
+    plugin_version = "1.0.5"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "happyfappyeventclaim_"
@@ -228,7 +228,7 @@ class HappyFappyEventClaim(_PluginBase):
     def _reward_display(reward: str) -> str:
         text = " ".join((reward or "").split())
         if re.fullmatch(r"You got a piece of coal!\s*Coal collected:\s*[\d,]+", text, re.I):
-            return "煤炭 × 1"
+            return text
         match = re.fullmatch(r"([\d,]+)\s+credits?", text, re.I)
         if match:
             return f"Credits {int(match.group(1).replace(',', '')):,}"
@@ -322,7 +322,7 @@ class HappyFappyEventClaim(_PluginBase):
             if credits:
                 totals["Credits"] = totals.get("Credits", 0) + int(credits.group(1).replace(",", ""))
             elif coal:
-                totals["煤炭"] = totals.get("煤炭", 0) + 1
+                totals["Coal"] = totals.get("Coal", 0) + 1
             elif tokens:
                 totals["FL Token"] = totals.get("FL Token", 0) + int(tokens.group(1).replace(",", ""))
             elif upload:

@@ -20,7 +20,7 @@ class OrpheusEventClaim(_PluginBase):
     plugin_name = "OPS活动奖励自动领取"
     plugin_desc = "领取 Orpheus 活动礼物并展示领取记录"
     plugin_icon = "https://orpheus.network/favicon.ico"
-    plugin_version = "3.0.5"
+    plugin_version = "1.0.5"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "orpheuseventclaim_"

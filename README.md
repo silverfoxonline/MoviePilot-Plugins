@@ -11,6 +11,7 @@ https://github.com/silverfoxonline/MoviePilot-Plugins
 ## 插件
 
 BLU、SP、ATH、OPS 和 HP 活动奖励插件的设置页、统计页和通知应尽量保持一致；各站点未提供或无法确认的数据保留未知，不推测填充。
+插件版本与 MoviePilot 平台版本分别管理：继续使用各插件的 1.x 版本序列，修复按补丁版本递增；平台兼容性通过清单的 `system_version` 标识。
 
 ### HP活动奖励自动领取（MoviePilot V3，初版）
 

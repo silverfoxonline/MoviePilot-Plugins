@@ -25,7 +25,7 @@ class AitherEventClaim(_PluginBase):
     plugin_name = "ATH活动奖励自动领取"
     plugin_desc = "自动发现 Aither 全部活动，逐个领取当天奖励"
     plugin_icon = "https://aither.cc/favicon/favicon.svg"
-    plugin_version = "3.0.1"
+    plugin_version = "1.0.3"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "aithereventclaim_"
