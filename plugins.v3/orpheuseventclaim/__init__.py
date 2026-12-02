@@ -20,7 +20,7 @@ class OrpheusEventClaim(_PluginBase):
     plugin_name = "OPS活动奖励自动领取"
     plugin_desc = "领取 Orpheus 活动礼物并展示领取记录"
     plugin_icon = "https://orpheus.network/favicon.ico"
-    plugin_version = "3.0.4"
+    plugin_version = "3.0.5"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "orpheuseventclaim_"
@@ -248,7 +248,7 @@ class OrpheusEventClaim(_PluginBase):
     def _table(headers, rows):
         return {"component": "VTable", "props": {"density": "compact"}, "content": [
             {"component": "thead", "content": [{"component": "tr", "content": [{"component": "th", "text": h} for h in headers]}]},
-            {"component": "tbody", "content": [{"component": "tr", "content": [{"component": "td", "text": str(v or "—")} for v in row]} for row in rows]}]}
+            {"component": "tbody", "content": [{"component": "tr", "content": [{"component": "td", "props": {"title": v[1]} if isinstance(v, tuple) else {}, "text": str((v[0] if isinstance(v, tuple) else v) or "—")} for v in row]} for row in rows]}]}
 
     def get_page(self) -> List[dict]:
         snapshot = self.get_data("snapshot") or {}
@@ -301,9 +301,10 @@ class OrpheusEventClaim(_PluginBase):
         else:
             page.append({"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "暂无已知奖励内容。"}})
         rewards = {item.get("date", "")[:10]: self._reward_info(item.get("reward") or "")["display"] for item in history}
-        rows = [(day.get("date"), f"{day.get('status') or '状态未知'} {rewards.get((day.get('date') or '')[:10], '')}") for day in days]
+        icons = {"已领取": "✅", "已过期未领": "⛔", "今日待领取": "🎁", "待开放": "⏳", "状态未知": "❔"}
+        rows = [(day.get("date"), (f"{icons.get(day.get('status'), '❔')} {rewards.get((day.get('date') or '')[:10], '')}", day.get("status") or "状态未知")) for day in days]
         if not days:
-            rows = [(item.get("date"), "已领取 " + self._reward_info(item.get("reward") or "")["display"]) for item in history]
+            rows = [(item.get("date"), ("✅ " + self._reward_info(item.get("reward") or "")["display"], "已领取")) for item in history]
         page.append({"component": "div", "props": {"class": "text-h6 font-weight-bold mt-4 mb-2"}, "text": "每日状态" if days else "已领取记录（完整活动天数未知）"})
         if rows:
             page.append({"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 4}, "content": [self._table(("日期", "状态 / 奖励"), group)]} for group in (rows[:10], rows[10:20], rows[20:]) if group]})

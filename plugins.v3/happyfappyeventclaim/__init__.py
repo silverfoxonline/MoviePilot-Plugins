@@ -65,7 +65,7 @@ class HappyFappyEventClaim(_PluginBase):
     plugin_name = "HP活动奖励自动领取"
     plugin_desc = "领取 HappyFappy 活动礼物并展示领取记录"
     plugin_icon = "https://www.happyfappy.net/favicon.ico"
-    plugin_version = "3.0.3"
+    plugin_version = "3.0.4"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "happyfappyeventclaim_"
@@ -225,6 +225,20 @@ class HappyFappyEventClaim(_PluginBase):
             self._lock.release()
 
     @staticmethod
+    def _reward_display(reward: str) -> str:
+        text = " ".join((reward or "").split())
+        if re.fullmatch(r"You got a piece of coal!\s*Coal collected:\s*[\d,]+", text, re.I):
+            return "煤炭 × 1"
+        match = re.fullmatch(r"([\d,]+)\s+credits?", text, re.I)
+        if match:
+            return f"Credits {int(match.group(1).replace(',', '')):,}"
+        match = re.fullmatch(r"([\d,]+)\s+(?:freeleech|free\s*leech|FL)\s+tokens?", text, re.I)
+        if match:
+            return f"FL Token {int(match.group(1).replace(',', '')):,}"
+        match = re.fullmatch(r"([\d,.]+)\s+(KiB|MiB|GiB|TiB|KB|MB|GB|TB)\s+upload credit", text, re.I)
+        return f"上传量 {match.group(1)} {match.group(2)}" if match else text
+
+    @staticmethod
     def _notification_text(record: dict, snapshot: dict) -> str:
         days = snapshot.get("days") or []
         has_data = bool(days)
@@ -239,7 +253,7 @@ class HappyFappyEventClaim(_PluginBase):
             icon, activity = "❔", "未知"
         lines = ["📋 获取到 1 个活动" if has_data else "📋 活动数据未获取", "━━━━━━━━━━━━━━",
                  f"🎉 {snapshot.get('title') or 'HP Advent Calendar'}", f"{icon} 状态：{activity}",
-                 f"✨ 本次执行：{record.get('status') or '未知'}", f"🎁 领取内容：{record.get('reward') or '—'}"]
+                 f"✨ 本次执行：{record.get('status') or '未知'}", f"🎁 领取内容：{HappyFappyEventClaim._reward_display(record.get('reward') or '') or '—'}"]
         lines.append(f"📊 总天数 {len(days)} / 已领取 {sum(d.get('status') == '已领取' for d in days)} / 待开放 {sum(d.get('status') == '待开放' for d in days)} / 未知 {sum(d.get('status') == '状态未知' for d in days)}" if has_data else "📊 活动天数/领取状态：暂无数据")
         if record.get("status") == "失败":
             lines.append(f"⚠️ 失败原因：{record.get('message') or '未知错误'}")
@@ -270,7 +284,7 @@ class HappyFappyEventClaim(_PluginBase):
     def _table(headers, rows):
         return {"component": "VTable", "props": {"density": "compact"}, "content": [
             {"component": "thead", "content": [{"component": "tr", "content": [{"component": "th", "text": h} for h in headers]}]},
-            {"component": "tbody", "content": [{"component": "tr", "content": [{"component": "td", "text": str(v or "—")} for v in row]} for row in rows]}]}
+            {"component": "tbody", "content": [{"component": "tr", "content": [{"component": "td", "props": {"title": v[1]} if isinstance(v, tuple) else {}, "text": str((v[0] if isinstance(v, tuple) else v) or "—")} for v in row]} for row in rows]}]}
 
     def get_page(self) -> List[dict]:
         snapshot = self.get_data("snapshot") or {}
@@ -291,7 +305,7 @@ class HappyFappyEventClaim(_PluginBase):
         page = [
             {"component": "div", "props": {"class": "text-h5 font-weight-bold mt-2 mb-4"}, "text": "🎉 " + (snapshot.get("title") or self.plugin_name)},
             {"component": "a", "props": {"href": self.URL, "target": "_blank", "rel": "noopener noreferrer"}, "text": "查看站点活动页面"},
-            {"component": "VAlert", "props": {"type": "error" if status == "失败" else "success" if status == "成功" else "info", "variant": "tonal", "class": "my-4", "title": "最近执行：" + status, "text": " · ".join(filter(None, [latest.get("time"), latest.get("message"), latest.get("reward")]))}},
+            {"component": "VAlert", "props": {"type": "error" if status == "失败" else "success" if status == "成功" else "info", "variant": "tonal", "class": "my-4", "title": "最近执行：" + status, "text": " · ".join(filter(None, [latest.get("time"), latest.get("message"), self._reward_display(latest.get("reward") or "")]))}},
             {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "sm": 6, "md": 2}, "content": [{"component": "VAlert", "props": {"type": color, "variant": "tonal", "title": title, "text": str(value)}}]} for title, value, color in counts]},
             {"component": "div", "props": {"class": "text-h6 font-weight-bold mt-4 mb-2"}, "text": "奖励总计"},
             {"component": "div", "props": {"class": "text-body-2 mb-2"}, "text": "仅汇总缓存中包含具体内容的奖励；站点未提供的历史奖励不计入。"},
@@ -302,9 +316,15 @@ class HappyFappyEventClaim(_PluginBase):
             if not reward:
                 continue
             credits = re.fullmatch(r"([\d,]+)\s+credits?", reward, re.I)
-            upload = re.fullmatch(r"Add\s+([\d,.]+)\s+(KiB|MiB|GiB|TiB|KB|MB|GB|TB)\s+to your upload stats", reward, re.I)
+            coal = re.fullmatch(r"You got a piece of coal!\s*Coal collected:\s*[\d,]+", reward, re.I)
+            tokens = re.fullmatch(r"([\d,]+)\s+(?:freeleech|free\s*leech|FL)\s+tokens?", reward, re.I)
+            upload = re.fullmatch(r"(?:Add\s+)?([\d,.]+)\s+(KiB|MiB|GiB|TiB|KB|MB|GB|TB)(?:\s+to your upload stats|\s+upload credit)", reward, re.I)
             if credits:
                 totals["Credits"] = totals.get("Credits", 0) + int(credits.group(1).replace(",", ""))
+            elif coal:
+                totals["煤炭"] = totals.get("煤炭", 0) + 1
+            elif tokens:
+                totals["FL Token"] = totals.get("FL Token", 0) + int(tokens.group(1).replace(",", ""))
             elif upload:
                 unit = upload.group(2).lower()
                 power = {"kb": 1, "mb": 2, "gb": 3, "tb": 4, "kib": 1, "mib": 2, "gib": 3, "tib": 4}[unit]
@@ -321,7 +341,7 @@ class HappyFappyEventClaim(_PluginBase):
                             break
                         value /= 1024
                     label, display = "上传量", f"{value:g} {unit}"
-                elif label == "Credits":
+                elif label in ("Credits", "FL Token"):
                     display = f"{value:,}"
                 else:
                     display = f"× {value}"
@@ -329,16 +349,17 @@ class HappyFappyEventClaim(_PluginBase):
             page.append({"component": "VRow", "content": cards})
         else:
             page.append({"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "暂无已知奖励内容。"}})
-        rewards = {item.get("date", "")[:10]: item.get("reward", "") for item in history}
-        rows = [(day.get("date"), f"{day.get('status') or '状态未知'} {rewards.get((day.get('date') or '')[:10], '')}") for day in days]
+        rewards = {item.get("date", "")[:10]: self._reward_display(item.get("reward") or "") for item in history}
+        icons = {"已领取": "✅", "已过期未领": "⛔", "今日待领取": "🎁", "待开放": "⏳", "状态未知": "❔"}
+        rows = [(day.get("date"), (f"{icons.get(day.get('status'), '❔')} {rewards.get((day.get('date') or '')[:10], '')}", day.get("status") or "状态未知")) for day in days]
         if not days:
-            rows = [(item.get("date"), "已领取 " + (item.get("reward") or "")) for item in history]
+            rows = [(item.get("date"), ("✅ " + self._reward_display(item.get("reward") or ""), "已领取")) for item in history]
         page.append({"component": "div", "props": {"class": "text-h6 font-weight-bold mt-4 mb-2"}, "text": "每日状态" if days else "已领取记录（完整活动天数未知）"})
         if rows:
             page.append({"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 4}, "content": [self._table(("日期", "状态 / 奖励"), group)]} for group in (rows[:10], rows[10:20], rows[20:]) if group]})
         else:
             page.append({"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "暂无每日状态缓存。"}})
-        page.extend([{"component": "div", "props": {"class": "text-h6 font-weight-bold mt-4 mb-2"}, "text": "本活动执行历史（最近 10 条）"}, self._table(("时间", "结果", "本次奖励", "说明"), [(r.get("time"), r.get("status"), r.get("reward"), r.get("message")) for r in logs])])
+        page.extend([{"component": "div", "props": {"class": "text-h6 font-weight-bold mt-4 mb-2"}, "text": "本活动执行历史（最近 10 条）"}, self._table(("时间", "结果", "本次奖励", "说明"), [(r.get("time"), r.get("status"), self._reward_display(r.get("reward") or ""), r.get("message")) for r in logs])])
         return page
 
     def get_command(self) -> List[Dict[str, Any]]:

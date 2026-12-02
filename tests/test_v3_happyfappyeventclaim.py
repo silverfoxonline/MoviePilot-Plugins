@@ -48,6 +48,16 @@ class HappyFappyTest(unittest.TestCase):
         data = json.loads((ROOT / "package.v3.json").read_text(encoding="utf-8"))
         self.assertEqual(data["HappyFappyEventClaim"]["version"], Plugin.plugin_version)
 
+    def test_simplified_reward_and_status_tooltip(self):
+        self.assertEqual(Plugin._reward_display("You got a piece of coal! Coal collected: 6"), "煤炭 × 1")
+        self.assertEqual(Plugin._reward_display("15,000 credits"), "Credits 15,000")
+        self.assertEqual(Plugin._reward_display("2 Freeleech tokens"), "FL Token 2")
+        self.assertEqual(Plugin._reward_display("10 GiB upload credit"), "上传量 10 GiB")
+        self.assertEqual(Plugin._reward_display("unknown reward"), "unknown reward")
+        table = Plugin._table(("日期", "状态"), [("2026-12-02", ("✅ 煤炭 × 1", "已领取"))])
+        self.assertIn("'title': '已领取'", str(table))
+        self.assertNotIn("✅ 已领取", str(table))
+
     def test_calendar_counts_in_page_and_notification(self):
         days = [{"date": "2026-12-01", "status": "已领取"}] + [
             {"date": f"2026-12-{i:02}", "status": "待开放"} for i in range(2, 25)]

@@ -27,7 +27,7 @@ class BLUEventClaim(_PluginBase):
     plugin_name = "BLU活动奖励自动领取"
     plugin_desc = "通过 BLU 网页接口自动领取当天 Event 奖励"
     plugin_icon = "https://blutopia.cc/favicon.svg"
-    plugin_version = "3.0.0"
+    plugin_version = "3.0.1"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "blueventclaim_"
@@ -249,7 +249,7 @@ class BLUEventClaim(_PluginBase):
             lines.append("🛑 每日自动领取已停止")
         elif status != "已截止":
             lines.append(f"✨ 本次执行：{record.get('status') or '未知'}")
-            lines.append(f"🎁 领取内容：{record.get('reward') or '—'}")
+            lines.append(f"🎁 领取内容：{cls._display_reward(record.get('reward') or '') or '—'}")
             if days:
                 lines.append(f"📊 已领取 {snapshot['claimed_days']}/过期 {snapshot['expired_days']}/待开放 {snapshot['future_days']}")
             else:
@@ -626,6 +626,19 @@ class BLUEventClaim(_PluginBase):
         return result
 
     @staticmethod
+    def _display_reward(reward: str) -> str:
+        parts = []
+        for item in (reward or "").split(" / "):
+            parsed = BLUEventClaim._parse_reward(item)
+            if parsed["key"] in ("bon", "fl_tokens"):
+                parts.append(f"{parsed['label']} {BLUEventClaim._format_number(parsed['value'])}")
+            elif parsed["key"] == "upload":
+                parts.append(f"上传量 {BLUEventClaim._format_bytes(parsed['value'])}")
+            elif item:
+                parts.append(item)
+        return " / ".join(parts)
+
+    @staticmethod
     def _parse_reward(reward: str) -> Dict[str, Any]:
         """识别常见奖励；未知奖励按名称动态分组。"""
         text = re.sub(r"\s+", " ", html.unescape(reward or "")).strip()
@@ -843,7 +856,7 @@ class BLUEventClaim(_PluginBase):
         snapshot = (self.get_data("event_snapshots") or {}).get(event_url)
         all_records = list(reversed(self.get_data("claim_logs") or []))
         records = [
-            item for item in all_records
+            {**item, "reward": self._display_reward(item.get("reward") or "")} for item in all_records
             if item.get("event_url") == event_url
             or (not item.get("event_url") and event_url == self.DEFAULT_EVENT_URL)
         ][:10]
@@ -914,11 +927,11 @@ class BLUEventClaim(_PluginBase):
         ]
         reward_totals = snapshot.get("reward_totals") or []
         status_icons = {
-            "已领取": "✅ 已领取",
-            "已过期未领": "⛔ 已过期未领",
-            "今日待领取": "🎁 今日待领取",
-            "待开放": "⏳ 待开放",
-            "状态未知": "❔ 状态未知",
+            "已领取": "✅",
+            "已过期未领": "⛔",
+            "今日待领取": "🎁",
+            "待开放": "⏳",
+            "状态未知": "❔",
         }
         day_items = []
         current_month = datetime.datetime.now(pytz.timezone(settings.TZ)).strftime("%b")
@@ -926,10 +939,10 @@ class BLUEventClaim(_PluginBase):
             status = day.get("status", "状态未知")
             status_text = status_icons.get(status, status)
             if status == "已领取":
-                reward = " / ".join(day.get("rewards") or []) or day.get("message") or ""
+                reward = self._display_reward(" / ".join(day.get("rewards") or []) or day.get("message") or "")
                 if reward:
                     status_text += f" {reward}"
-            day_items.append({"date": day.get("date", "未知日期"), "status": status_text})
+            day_items.append({"date": day.get("date", "未知日期"), "status": status_text, "status_title": status})
         day_columns = [day_items[:10], day_items[10:20], day_items[20:]]
         event_heading = (
             f"{snapshot.get('event_title') or 'BLU Event'} "
@@ -1038,6 +1051,7 @@ class BLUEventClaim(_PluginBase):
                     "component": "tr",
                     "content": [{
                         "component": "td",
+                        "props": {"title": item.get("status_title", "")} if key == "status" else {},
                         "text": str(item.get(key) or "—"),
                     } for key in keys],
                 } for item in items],

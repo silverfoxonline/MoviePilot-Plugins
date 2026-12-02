@@ -25,7 +25,7 @@ class SeedpoolEventClaim(_PluginBase):
     plugin_name = "SP活动奖励自动领取"
     plugin_desc = "自动发现 Seedpool 全部活动，逐个领取当天奖励"
     plugin_icon = "signin.png"
-    plugin_version = "3.0.0"
+    plugin_version = "3.0.1"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "seedpooleventclaim_"
@@ -307,13 +307,15 @@ class SeedpoolEventClaim(_PluginBase):
             if self._safe_url(listing.url) != self.EVENTS_URL:
                 raise ValueError("返回页面不是活动列表")
             events = self._events(listing.text)
+            self.save_data("listed_events", {"urls": [event["event_url"] for event in events],
+                                            "time": self._now().strftime("%Y-%m-%d %H:%M:%S")})
             site_date = self._site_date(listing.text)
             ended = self.get_data("ended_events") or {}
             snapshots = self.get_data("event_snapshots") or {}
             results = []
             for event in events:
                 marker = ended.get(event["event_url"])
-                if marker and (not marker.get("ends_at") or not event.get("ends_at") or marker["ends_at"] == event["ends_at"]):
+                if marker and marker.get("reason") != "missing_from_list" and (not marker.get("ends_at") or not event.get("ends_at") or marker["ends_at"] == event["ends_at"]):
                     results.append({**event, "site_date": site_date, "status": "已结束", "message": "活动已结束，已停止该活动的每日领取"})
                     continue
                 try:
@@ -332,8 +334,8 @@ class SeedpoolEventClaim(_PluginBase):
             for url, snapshot in snapshots.items():
                 days = snapshot.get("days") or []
                 candidate = {**snapshot, "event_url": url, "site_date": site_date}
-                if url not in listed and url not in ended and self._rewards_finished(days, site_date):
-                    results.append({**candidate, "status": "已结束", "message": "活动已结束，已停止该活动的每日领取"})
+                if url not in listed and url not in ended:
+                    results.append({**candidate, "status": "已结束", "reason": "missing_from_list", "message": "活动已从站点列表移除，按已结束处理"})
             return results
 
     @staticmethod
@@ -389,12 +391,14 @@ class SeedpoolEventClaim(_PluginBase):
                 records.append(record)
                 url = result.get("event_url")
                 if url and result["status"] == "已结束" and url not in ended:
-                    ended[url] = {"event_title": record["event_title"], "ends_at": record["ends_at"], "time": checked}
+                    ended[url] = {"event_title": record["event_title"], "ends_at": record["ends_at"], "time": checked, "reason": result.get("reason", "")}
                     newly_ended = True
                 elif url in ended and result["status"] == "已结束" and record["ends_at"]:
                     ended[url]["ends_at"] = record["ends_at"]
-                elif url in ended and result["status"] != "已结束" and result.get("ends_at") and result["ends_at"] != ended[url].get("ends_at"):
+                elif url in ended and result["status"] != "已结束" and (ended[url].get("reason") == "missing_from_list" or (result.get("ends_at") and result["ends_at"] != ended[url].get("ends_at"))):
                     ended.pop(url)
+                    if url in snapshots:
+                        snapshots[url]["status"] = "状态未知"
                 if result.get("days"):
                     snapshots[result["event_url"]] = {
                         **record, "days": result["days"],
@@ -502,58 +506,74 @@ class SeedpoolEventClaim(_PluginBase):
             {"component": "thead", "content": [{"component": "tr", "content": [
                 {"component": "th", "text": title} for title in headers]}]},
             {"component": "tbody", "content": [{"component": "tr", "content": [
-                {"component": "td", "text": str(row.get(key) or "—")} for key in keys]} for row in rows]},
+                {"component": "td", "props": {"title": row.get("status_title", "")} if key == "status" else {}, "text": str(row.get(key) or "—")} for key in keys]} for row in rows]},
         ]}
 
     def get_page(self) -> List[dict]:
-        """按活动名称分标签页；标签只切换缓存展示，不触发网络请求。"""
+        """只读取缓存；未确认结束的活动不会被归入历史。"""
         last_run = self.get_data("last_run") or {}
         page = [{"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text":
                 f"{last_run.get('time', '')} {last_run.get('message', '尚未执行，请勾选立即运行一次并保存')}"}}]
         snapshots = dict(self.get_data("event_snapshots") or {})
         records = list(reversed(self.get_data("claim_logs") or []))
-        # 详情请求失败的活动仍有标签，展示错误和先前缓存；兼容 1.0.0 的数据。
         for record in records:
             url = record.get("event_url")
             if url and self._safe_url(url):
                 snapshots.setdefault(url, {"event_title": record.get("event_title") or url,
                     "starts_at": record.get("starts_at"), "ends_at": record.get("ends_at")})
-        urls = sorted(snapshots, key=lambda url: (snapshots[url].get("event_title") or "", url))
-        if urls:
-            # MP2 PageRender 直接传 props，不提供 FormRender 的 v-model。
-            # 使用原生 radio/label 与局部 CSS 切换，避免标签高亮变化但内容不切换。
-            css = """
-                .sp-event-tabs { position: relative; display: flex; flex-wrap: wrap; gap: 4px; }
-                .sp-event-tabs > .sp-event-radio { position: absolute; opacity: 0; width: 1px; height: 1px; }
-                .sp-event-tabs > .sp-event-label { padding: 12px 18px; cursor: pointer; border-bottom: 2px solid transparent; font-weight: 500; }
-                .sp-event-tabs > .sp-event-radio:checked + .sp-event-label { color: rgb(var(--v-theme-primary)); border-color: currentColor; background: rgba(var(--v-theme-primary), .08); }
-                .sp-event-tabs > .sp-event-radio:focus-visible + .sp-event-label { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: -2px; }
-                .sp-event-tabs > .sp-event-panel { display: none; flex-basis: 100%; min-width: 0; padding-top: 16px; border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }
+        listing = self.get_data("listed_events") or {}
+        listed_urls = listing.get("urls") if isinstance(listing.get("urls"), list) else None
+        if listed_urls is None and last_run.get("time") and str(last_run.get("message", "")).startswith("检查 "):
+            recent = [r.get("event_url") for r in records if r.get("time") == last_run["time"] and r.get("event_url")]
+            if recent:
+                listed_urls = recent
+        groups = {"current": [], "missing": [], "history": []}
+        for url in sorted(snapshots, key=lambda value: (snapshots[value].get("event_title") or "", value)):
+            icon, activity = self._activity_status(snapshots[url])
+            group = "history" if snapshots[url].get("status") == "已结束" or activity in ("已过期", "已结束", "已截止") else "current"
+            if group == "current" and listed_urls is not None and url not in listed_urls:
+                group, icon, activity = "history", "⛔", "最近一次成功的活动列表未列出，按已结束处理"
+            groups[group].append((url, icon, activity))
+        items = groups["current"] + groups["missing"] + groups["history"]
+        if items:
+            prefix = "sp"
+            css = f"""
+                .{prefix}-event-tabs {{ position: relative; display: flex; flex-wrap: wrap; gap: 4px; }}
+                .{prefix}-event-tabs > .{prefix}-event-radio {{ position: absolute; opacity: 0; width: 1px; height: 1px; }}
+                .{prefix}-event-label {{ display: inline-block; padding: 12px 18px; cursor: pointer; border-bottom: 2px solid transparent; font-weight: 500; }}
+                .{prefix}-event-menu {{ position: relative; }}
+                .{prefix}-event-menu > summary {{ padding: 12px 18px; cursor: pointer; }}
+                .{prefix}-event-options {{ display: flex; flex-direction: column; }}
+                .{prefix}-event-panel {{ display: none; flex-basis: 100%; min-width: 0; padding-top: 16px; border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)); }}
             """
-            controls, panels = [], []
-            for index, url in enumerate(urls):
-                tab_id = f"sp-event-{index}"
+            radios, visible, missing, historical, panels = [], [], [], [], []
+            for index, (url, icon, activity) in enumerate(items):
+                tab_id = f"{prefix}-event-{index}"
                 panel_id = tab_id + "-panel"
-                icon, activity_status = self._activity_status(snapshots[url])
                 title = snapshots[url].get("event_title") or url
-                css += f"\n.sp-event-tabs > #{tab_id}:checked ~ #{panel_id} {{ display: block; }}"
-                controls.extend([
-                    {"component": "input", "props": {"type": "radio", "name": "sp-event-tabs", "id": tab_id,
-                        "class": "sp-event-radio", "checked": index == 0, "aria-controls": panel_id,
-                        "aria-label": f"{title}，{activity_status}"}},
-                    {"component": "label", "props": {"for": tab_id, "id": tab_id + "-label", "class": "sp-event-label", "title": activity_status},
-                     "text": f"{icon} {title}"},
-                ])
+                css += f"\n.{prefix}-event-tabs > #{tab_id}:checked ~ #{panel_id} {{ display: block; }}"
+                css += f"\n.{prefix}-event-tabs > #{tab_id}:checked ~ .{prefix}-event-label[for='{tab_id}'], .{prefix}-event-tabs > #{tab_id}:checked ~ details label[for='{tab_id}'] {{ color: rgb(var(--v-theme-primary)); border-color: currentColor; background: rgba(var(--v-theme-primary), .08); }}"
+                radios.append({"component": "input", "props": {"type": "radio", "name": f"{prefix}-event-tabs", "id": tab_id,
+                    "class": f"{prefix}-event-radio", "checked": index == 0, "aria-controls": panel_id,
+                    "aria-label": f"{title}，{activity}"}})
+                label = {"component": "label", "props": {"for": tab_id, "id": tab_id + "-label", "class": f"{prefix}-event-label", "title": activity}, "text": f"{icon} {title}"}
+                if (url, icon, activity) in groups["history"]:
+                    historical.append(label)
+                elif (url, icon, activity) in groups["missing"]:
+                    missing.append(label)
+                else:
+                    visible.append(label)
                 event_records = [record for record in records if record.get("event_url") == url]
-                panels.append({"component": "section", "props": {"id": panel_id, "class": "sp-event-panel",
-                    "aria-labelledby": tab_id + "-label"},
+                panels.append({"component": "section", "props": {"id": panel_id, "class": f"{prefix}-event-panel", "aria-labelledby": tab_id + "-label"},
                     "content": self._event_page(url, snapshots[url], event_records)})
-            page.append({"component": "div", "props": {"class": "sp-event-tabs mt-4"}, "content": [
-                {"component": "style", "html": css}, *controls, *panels,
-            ]})
+            menus = [{"component": "details", "props": {"class": f"{prefix}-event-menu"}, "content": [
+                {"component": "summary", "text": f"{title}（{len(labels)}）"},
+                {"component": "div", "props": {"class": f"{prefix}-event-options"}, "content": labels}]}
+                for title, labels in (("未列出活动", missing), ("历史活动", historical)) if labels]
+            page.append({"component": "div", "props": {"class": f"{prefix}-event-tabs mt-4"}, "content": [
+                {"component": "style", "html": css}, *radios, *visible, *menus, *panels]})
         else:
-            page.append({"component": "VAlert", "props": {"type": "warning", "variant": "tonal",
-                "text": "暂无活动缓存。勾选立即运行一次并保存后，将按发现的活动名称生成标签页。"}})
+            page.append({"component": "VAlert", "props": {"type": "warning", "variant": "tonal", "text": "暂无活动缓存。"}})
         errors = [record for record in records if not record.get("event_url")]
         if errors:
             page.extend([{"component": "div", "props": {"class": "text-h6 mt-4 mb-2"}, "text": "活动列表执行历史"},
@@ -615,7 +635,7 @@ class SeedpoolEventClaim(_PluginBase):
                           f"{icon} 状态：{'已结束' if event.get('status') == '已结束' else '已截止' if activity_status == '已过期' else activity_status}"])
             if activity_status != "已过期":
                 lines.append(f"✨ 本次执行：{event.get('status') or '未知'}")
-                lines.append(f"🎁 领取内容：{event.get('reward') or '—'}")
+                lines.append(f"🎁 领取内容：{self._display_reward(event.get('reward') or '') or '—'}")
                 days = event.get("days") or []
                 if days:
                     counts = [sum(day.get("status") == status for day in days)
@@ -632,6 +652,7 @@ class SeedpoolEventClaim(_PluginBase):
 
     def _event_page(self, url: str, snapshot: dict, records: List[dict]) -> List[dict]:
         """各活动独立沿用 BLU 的摘要、奖励卡片及三列每日状态。"""
+        records = [{**record, "reward": self._display_reward(record.get("reward") or "")} for record in records]
         days = snapshot.get("days") or []
         latest = records[0] if records else snapshot
         status = latest.get("status") or "尚未执行"
@@ -662,7 +683,7 @@ class SeedpoolEventClaim(_PluginBase):
             current_month = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[self._now().month - 1]
             visible = [day for day in days if day["date"].startswith(current_month + " ")] or days
             icons = {"已领取": "✅", "已过期未领": "⛔", "今日待领取": "🎁", "待开放": "⏳", "状态未知": "❔"}
-            rows = [{"date": day["date"], "status": f"{icons.get(day['status'], '❔')} {day['status']} " + " / ".join(day["rewards"])} for day in visible]
+            rows = [{"date": day["date"], "status": f"{icons.get(day['status'], '❔')} " + self._display_reward(" / ".join(day["rewards"])), "status_title": day["status"]} for day in visible]
             page.append({"component": "div", "props": {"class": "text-h6 font-weight-bold mt-4 mb-2"}, "text": f"每日状态（{current_month}）"})
             page.append({"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 4},
                 "content": [self._table(("日期", "状态 / 奖励"), ("date", "status"), items)],
@@ -700,6 +721,19 @@ class SeedpoolEventClaim(_PluginBase):
             else:
                 item["display"] = SeedpoolEventClaim._format_number(item["value"])
         return result
+
+    @staticmethod
+    def _display_reward(reward: str) -> str:
+        parts = []
+        for item in (reward or "").split(" / "):
+            parsed = SeedpoolEventClaim._parse_reward(item)
+            if parsed["key"] in ("bon", "fl_tokens"):
+                parts.append(f"{parsed['label']} {SeedpoolEventClaim._format_number(parsed['value'])}")
+            elif parsed["key"] == "upload":
+                parts.append(f"上传量 {SeedpoolEventClaim._format_bytes(parsed['value'])}")
+            elif item:
+                parts.append(item)
+        return " / ".join(parts)
 
     @staticmethod
     def _parse_reward(reward: str) -> Dict[str, Any]:

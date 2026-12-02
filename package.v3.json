@@ -55,33 +55,33 @@
   },
   "HappyFappyEventClaim": {
     "name": "HP活动奖励自动领取", "description": "检查 HappyFappy 活动日历并使用页面标记的表单领取。",
-    "labels": "站点,签到,HP", "version": "3.0.3", "icon": "https://www.happyfappy.net/favicon.ico",
+    "labels": "站点,签到,HP", "version": "3.0.4", "icon": "https://www.happyfappy.net/favicon.ico",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v3.0.3": "按活动日期和 UTC 站点日期显示通知中的活动状态。", "v3.0.2": "按 ATH 格式展示活动统计及奖励。", "v3.0.1": "展示活动总天数、待开放天数和每日状态，并更新通知统计。", "v3.0.0": "初版：活动日历解析和受限表单领取；领取前表单及实际领取尚待验证。"}
+    "history": {"v3.0.4": "简化奖励和每日状态显示。", "v3.0.3": "按活动日期和 UTC 站点日期显示通知中的活动状态。", "v3.0.2": "按 ATH 格式展示活动统计及奖励。", "v3.0.1": "展示活动总天数、待开放天数和每日状态，并更新通知统计。", "v3.0.0": "初版：活动日历解析和受限表单领取；领取前表单及实际领取尚待验证。"}
   },
   "OrpheusEventClaim": {
     "name": "OPS活动奖励自动领取", "description": "领取 Orpheus 活动礼物并核验奖励记录。",
-    "labels": "站点,签到,OPS", "version": "3.0.4", "icon": "https://orpheus.network/favicon.ico",
+    "labels": "站点,签到,OPS", "version": "3.0.5", "icon": "https://orpheus.network/favicon.ico",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v3.0.4": "分类并简化上传量、减少下载量和 Freeleech Token 奖励。", "v3.0.3": "按 ATH 格式展示已知奖励及领取记录。", "v3.0.2": "统一活动通知样式。", "v3.0.1": "按 BLU 布局调整设置页面。", "v3.0.0": "支持活动礼物领取、站点记录核验和缓存展示。"}
+    "history": {"v3.0.5": "精简每日状态图标展示。", "v3.0.4": "分类并简化上传量、减少下载量和 Freeleech Token 奖励。", "v3.0.3": "按 ATH 格式展示已知奖励及领取记录。", "v3.0.2": "统一活动通知样式。", "v3.0.1": "按 BLU 布局调整设置页面。", "v3.0.0": "支持活动礼物领取、站点记录核验和缓存展示。"}
   },
   "AitherEventClaim": {
     "name": "ATH活动奖励自动领取", "description": "自动发现并领取 Aither 活动奖励。",
-    "labels": "站点,签到,ATH", "version": "3.0.0", "icon": "https://aither.cc/favicon/favicon.svg",
+    "labels": "站点,签到,ATH", "version": "3.0.1", "icon": "https://aither.cc/favicon/favicon.svg",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v3.0.0": "适配 MoviePilot V3 接口。"}
+    "history": {"v3.0.1": "历史活动收纳并精简每日状态。", "v3.0.0": "适配 MoviePilot V3 接口。"}
   },
   "SeedpoolEventClaim": {
     "name": "SP活动奖励自动领取", "description": "自动发现并领取 Seedpool 活动奖励。",
-    "labels": "站点,签到,SP", "version": "3.0.0", "icon": "signin.png",
+    "labels": "站点,签到,SP", "version": "3.0.1", "icon": "signin.png",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v3.0.0": "适配 MoviePilot V3 接口。"}
+    "history": {"v3.0.1": "区分未列出活动、收纳历史活动并精简每日状态。", "v3.0.0": "适配 MoviePilot V3 接口。"}
   },
   "BLUEventClaim": {
     "name": "BLU活动奖励自动领取", "description": "自动领取 Blutopia 活动奖励。",
-    "labels": "站点,签到,BLU", "version": "3.0.0", "icon": "https://blutopia.cc/favicon.svg",
+    "labels": "站点,签到,BLU", "version": "3.0.1", "icon": "https://blutopia.cc/favicon.svg",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v3.0.0": "适配 MoviePilot V3 接口。"}
+    "history": {"v3.0.1": "精简每日状态图标展示。", "v3.0.0": "适配 MoviePilot V3 接口。"}
   },
   "DownloadTaskTagCustom": {
     "name": "下载任务标签自定义", "description": "根据 Tracker 域名为下载任务添加自定义标签。",

@@ -115,6 +115,9 @@ class OpsTest(unittest.TestCase):
                 self.assertEqual(Plugin._reward_info(raw)["display"], expected)
         self.assertEqual(Plugin._reward_info("Add 10 GiB to your download stats")["kind"], "unknown")
         self.assertIn("减少下载量 10 GiB", Plugin._notification_text({"status": "成功", "reward": samples[1][0]}, {}))
+        table = Plugin._table(("日期", "状态"), [("2026-12-02", ("✅ 上传量 250 MiB", "已领取"))])
+        self.assertIn("'title': '已领取'", str(table))
+        self.assertNotIn("✅ 已领取", str(table))
 
     def test_reward_totals_keep_upload_and_download_separate(self):
         plugin = Plugin()
