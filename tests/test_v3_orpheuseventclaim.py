@@ -105,6 +105,27 @@ class OpsTest(unittest.TestCase):
         self.assertIn("250 MiB", page)
         self.assertIn("本活动执行历史", page)
 
+    def test_reward_types_and_unknown_fallback(self):
+        samples = (("Add 250 MiB to your upload stats", "上传量 250 MiB"),
+                   ("Remove 10 GiB from your download stats", "减少下载量 10 GiB"),
+                   ("2 Freeleech Tokens", "Freeleech Token 2 个"),
+                   ("A mysterious gift", "A mysterious gift"))
+        for raw, expected in samples:
+            with self.subTest(raw=raw):
+                self.assertEqual(Plugin._reward_info(raw)["display"], expected)
+        self.assertEqual(Plugin._reward_info("Add 10 GiB to your download stats")["kind"], "unknown")
+        self.assertIn("减少下载量 10 GiB", Plugin._notification_text({"status": "成功", "reward": samples[1][0]}, {}))
+
+    def test_reward_totals_keep_upload_and_download_separate(self):
+        plugin = Plugin()
+        history = [{"date": "2026-12-01", "reward": "Add 250 MiB to your upload stats"},
+                   {"date": "2026-12-02", "reward": "Remove 10 GiB from your download stats"},
+                   {"date": "2026-12-03", "reward": "2 Freeleech Tokens"}]
+        plugin.get_data = lambda key: {"snapshot": {"history": history}, "logs": []}.get(key)
+        page = str(plugin.get_page())
+        for expected in ("上传量", "250 MiB", "减少下载量", "10 GiB", "Freeleech Token", "2 个"):
+            self.assertIn(expected, page)
+
     def test_unverified_post_is_failure_and_never_replayed(self):
         session = Mock()
         session.get.side_effect = [types.SimpleNamespace(status_code=200, text=READY), types.SimpleNamespace(status_code=200, text=READY)]
