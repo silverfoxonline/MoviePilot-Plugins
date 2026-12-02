@@ -53,6 +53,12 @@
     "author": "ClarkChen, silverfoxonline", "level": 2, "system_version": ">=3.0.0",
     "history": {"v3.0.0": "适配 MoviePilot V3 接口。"}
   },
+  "KeepFrdsEventClaim": {
+    "name": "月月活动奖励自动领取", "description": "领取 KeepFrds 圣诞日历礼盒并核验当天奖励。",
+    "labels": "站点,签到,月月", "version": "1.0.0", "icon": "https://pt.keepfrds.com/favicon.ico",
+    "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
+    "history": {"v1.0.0": "支持北京时间日历、表单领取、当天状态核验与魔力汇总。"}
+  },
   "HappyFappyEventClaim": {
     "name": "HP活动奖励自动领取", "description": "检查 HappyFappy 活动日历并使用页面标记的表单领取。",
     "labels": "站点,签到,HP", "version": "1.0.5", "icon": "https://www.happyfappy.net/favicon.ico",
