@@ -65,7 +65,7 @@ class HappyFappyEventClaim(_PluginBase):
     plugin_name = "HP活动奖励自动领取"
     plugin_desc = "领取 HappyFappy 活动礼物并展示领取记录"
     plugin_icon = "https://www.happyfappy.net/favicon.ico"
-    plugin_version = "3.0.2"
+    plugin_version = "3.0.3"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "happyfappyeventclaim_"
@@ -228,8 +228,17 @@ class HappyFappyEventClaim(_PluginBase):
     def _notification_text(record: dict, snapshot: dict) -> str:
         days = snapshot.get("days") or []
         has_data = bool(days)
+        try:
+            today = datetime.date.fromisoformat(snapshot.get("site_date") or "")
+            start = datetime.date.fromisoformat(snapshot.get("start") or "")
+            end = datetime.date.fromisoformat(snapshot.get("end") or "")
+            if end < start:
+                raise ValueError("活动日期范围无效")
+            icon, activity = ("⏳", "尚未开始") if today < start else ("⛔", "已截止") if today > end else ("🟢", "进行中")
+        except (TypeError, ValueError):
+            icon, activity = "❔", "未知"
         lines = ["📋 获取到 1 个活动" if has_data else "📋 活动数据未获取", "━━━━━━━━━━━━━━",
-                 f"🎉 {snapshot.get('title') or 'HP Advent Calendar'}", "❔ 状态：未知",
+                 f"🎉 {snapshot.get('title') or 'HP Advent Calendar'}", f"{icon} 状态：{activity}",
                  f"✨ 本次执行：{record.get('status') or '未知'}", f"🎁 领取内容：{record.get('reward') or '—'}"]
         lines.append(f"📊 总天数 {len(days)} / 已领取 {sum(d.get('status') == '已领取' for d in days)} / 待开放 {sum(d.get('status') == '待开放' for d in days)} / 未知 {sum(d.get('status') == '状态未知' for d in days)}" if has_data else "📊 活动天数/领取状态：暂无数据")
         if record.get("status") == "失败":
