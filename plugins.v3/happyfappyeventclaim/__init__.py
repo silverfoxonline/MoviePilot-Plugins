@@ -64,8 +64,8 @@ def parse_calendar(page: str, today: datetime.date) -> dict:
 class HappyFappyEventClaim(_PluginBase):
     plugin_name = "HP活动奖励自动领取"
     plugin_desc = "领取 HappyFappy 活动礼物并展示领取记录"
-    plugin_icon = "https://www.happyfappy.net/favicon.ico"
-    plugin_version = "1.0.5"
+    plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/happyfappy.ico"
+    plugin_version = "1.0.6"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "happyfappyeventclaim_"
