@@ -54,40 +54,40 @@
     "history": {"v3.0.0": "适配 MoviePilot V3 接口。"}
   },
   "KeepFrdsEventClaim": {
-    "name": "月月活动奖励自动领取", "description": "领取 KeepFrds 圣诞日历礼盒并核验当天奖励。",
-    "labels": "站点,签到,月月", "version": "1.0.1", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/keepfrds.png",
+    "name": "月月活动领取", "description": "领取 KeepFrds 圣诞日历礼盒并核验当天奖励。",
+    "labels": "站点,签到,月月", "version": "1.0.2", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/keepfrds.png",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.1": "使用插件库托管的站点图标。", "v1.0.0": "支持北京时间日历、表单领取、当天状态核验与魔力汇总。"}
+    "history": {"v1.0.2": "缩短插件显示名称。", "v1.0.1": "使用插件库托管的站点图标。", "v1.0.0": "支持北京时间日历、表单领取、当天状态核验与魔力汇总。"}
   },
   "HappyFappyEventClaim": {
-    "name": "HP活动奖励自动领取", "description": "检查 HappyFappy 活动日历并使用页面标记的表单领取。",
-    "labels": "站点,签到,HP", "version": "1.0.6", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/happyfappy.ico",
+    "name": "HP活动领取", "description": "检查 HappyFappy 活动日历并使用页面标记的表单领取。",
+    "labels": "站点,签到,HP", "version": "1.0.7", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/happyfappy.ico",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.6": "使用插件库托管的站点图标。", "v1.0.5": "保留 Coal 奖励原文并纠正插件版本号。", "v1.0.4": "简化奖励和每日状态显示。", "v1.0.3": "按活动日期和 UTC 站点日期显示通知中的活动状态。", "v1.0.2": "按 ATH 格式展示活动统计及奖励。", "v1.0.1": "展示活动总天数、待开放天数和每日状态，并更新通知统计。", "v1.0.0": "初版：活动日历解析和受限表单领取。"}
+    "history": {"v1.0.7": "缩短插件显示名称。", "v1.0.6": "使用插件库托管的站点图标。", "v1.0.5": "保留 Coal 奖励原文并纠正插件版本号。", "v1.0.4": "简化奖励和每日状态显示。", "v1.0.3": "按活动日期和 UTC 站点日期显示通知中的活动状态。", "v1.0.2": "按 ATH 格式展示活动统计及奖励。", "v1.0.1": "展示活动总天数、待开放天数和每日状态，并更新通知统计。", "v1.0.0": "初版：活动日历解析和受限表单领取。"}
   },
   "OrpheusEventClaim": {
-    "name": "OPS活动奖励自动领取", "description": "领取 Orpheus 活动礼物并核验奖励记录。",
-    "labels": "站点,签到,OPS", "version": "1.0.6", "icon": "https://orpheus.network/favicon.ico",
+    "name": "OPS活动领取", "description": "领取 Orpheus 活动礼物并核验奖励记录。",
+    "labels": "站点,签到,OPS", "version": "1.0.7", "icon": "https://orpheus.network/favicon.ico",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.6": "修复通知中活动状态始终显示未知。", "v1.0.5": "精简每日状态图标展示，并纠正插件版本号。", "v1.0.4": "分类并简化上传量、减少下载量和 Freeleech Token 奖励。", "v1.0.3": "按 ATH 格式展示已知奖励及领取记录。", "v1.0.2": "统一活动通知样式。", "v1.0.1": "按 BLU 布局调整设置页面。", "v1.0.0": "支持活动礼物领取、站点记录核验和缓存展示。"}
+    "history": {"v1.0.7": "缩短插件显示名称。", "v1.0.6": "修复通知中活动状态始终显示未知。", "v1.0.5": "精简每日状态图标展示，并纠正插件版本号。", "v1.0.4": "分类并简化上传量、减少下载量和 Freeleech Token 奖励。", "v1.0.3": "按 ATH 格式展示已知奖励及领取记录。", "v1.0.2": "统一活动通知样式。", "v1.0.1": "按 BLU 布局调整设置页面。", "v1.0.0": "支持活动礼物领取、站点记录核验和缓存展示。"}
   },
   "AitherEventClaim": {
-    "name": "ATH活动奖励自动领取", "description": "自动发现并领取 Aither 活动奖励。",
-    "labels": "站点,签到,ATH", "version": "1.0.4", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/aither.ico",
+    "name": "ATH活动领取", "description": "自动发现并领取 Aither 活动奖励。",
+    "labels": "站点,签到,ATH", "version": "1.0.5", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/aither.ico",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.4": "使用插件库托管的站点图标。", "v1.0.3": "适配 MoviePilot V3、历史活动收纳并精简每日状态。", "v1.0.2": "根据站点日期识别活动结束。"}
+    "history": {"v1.0.5": "缩短插件显示名称。", "v1.0.4": "使用插件库托管的站点图标。", "v1.0.3": "适配 MoviePilot V3、历史活动收纳并精简每日状态。", "v1.0.2": "根据站点日期识别活动结束。"}
   },
   "SeedpoolEventClaim": {
-    "name": "SP活动奖励自动领取", "description": "自动发现并领取 Seedpool 活动奖励。",
-    "labels": "站点,签到,SP", "version": "1.0.11", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/seedpool.ico",
+    "name": "SP活动领取", "description": "自动发现并领取 Seedpool 活动奖励。",
+    "labels": "站点,签到,SP", "version": "1.0.12", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/seedpool.ico",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.11": "使用插件库托管的站点图标。", "v1.0.10": "适配 MoviePilot V3、收纳历史活动并处理列表移除。", "v1.0.9": "根据站点日期识别活动结束。"}
+    "history": {"v1.0.12": "缩短插件显示名称。", "v1.0.11": "使用插件库托管的站点图标。", "v1.0.10": "适配 MoviePilot V3、收纳历史活动并处理列表移除。", "v1.0.9": "根据站点日期识别活动结束。"}
   },
   "BLUEventClaim": {
-    "name": "BLU活动奖励自动领取", "description": "自动领取 Blutopia 活动奖励。",
-    "labels": "站点,签到,BLU", "version": "1.0.11", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png",
+    "name": "BLU活动领取", "description": "自动领取 Blutopia 活动奖励。",
+    "labels": "站点,签到,BLU", "version": "1.0.12", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.11": "使用插件库托管的站点图标。", "v1.0.10": "适配 MoviePilot V3 并精简每日状态图标展示。", "v1.0.9": "按活动状态停止领取。"}
+    "history": {"v1.0.12": "缩短插件显示名称。", "v1.0.11": "使用插件库托管的站点图标。", "v1.0.10": "适配 MoviePilot V3 并精简每日状态图标展示。", "v1.0.9": "按活动状态停止领取。"}
   },
   "DownloadTaskTagCustom": {
     "name": "下载任务标签自定义", "description": "根据 Tracker 域名为下载任务添加自定义标签。",

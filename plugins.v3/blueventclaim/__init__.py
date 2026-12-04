@@ -24,10 +24,10 @@ from app.sdk.plugin import _PluginBase
 class BLUEventClaim(_PluginBase):
     """使用 MoviePilot 中的 BLU Cookie 领取当天活动奖励。"""
 
-    plugin_name = "BLU活动奖励自动领取"
+    plugin_name = "BLU活动领取"
     plugin_desc = "通过 BLU 网页接口自动领取当天 Event 奖励"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png"
-    plugin_version = "1.0.11"
+    plugin_version = "1.0.12"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "blueventclaim_"

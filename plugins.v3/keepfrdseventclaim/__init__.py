@@ -75,10 +75,10 @@ def parse_calendar(page: str, today: datetime.date) -> dict:
 
 
 class KeepFrdsEventClaim(_PluginBase):
-    plugin_name = "月月活动奖励自动领取"
+    plugin_name = "月月活动领取"
     plugin_desc = "领取 KeepFrds 活动礼物并展示领取记录"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/keepfrds.png"
-    plugin_version = "1.0.1"
+    plugin_version = "1.0.2"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "keepfrdseventclaim_"

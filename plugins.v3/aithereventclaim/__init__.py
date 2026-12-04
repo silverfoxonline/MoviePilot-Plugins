@@ -22,10 +22,10 @@ from app.sdk.plugin import _PluginBase
 
 
 class AitherEventClaim(_PluginBase):
-    plugin_name = "ATH活动奖励自动领取"
+    plugin_name = "ATH活动领取"
     plugin_desc = "自动发现 Aither 全部活动，逐个领取当天奖励"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/aither.ico"
-    plugin_version = "1.0.4"
+    plugin_version = "1.0.5"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "aithereventclaim_"
