@@ -95,6 +95,15 @@ class OpsTest(unittest.TestCase):
         self.assertIn("━━━━━━━━━━━━━━", text)
         self.assertIn("暂无数据", Plugin._notification_text(record, {}))
 
+    def test_notification_activity_status_reflects_recognized_page(self):
+        for status in ("今日待领取", "已领取", "等待开放", "成功"):
+            with self.subTest(status=status):
+                text = Plugin._notification_text({"status": status}, {"status": status, "history": []})
+                self.assertIn("🟢 状态：进行中", text)
+        for snapshot in ({}, {"status": "失败"}, {"status": "成功"}, {"history": [], "status": "未知"}):
+            with self.subTest(snapshot=snapshot):
+                self.assertIn("❔ 状态：未知", Plugin._notification_text({"status": "失败"}, snapshot))
+
     def test_page_displays_known_rewards_without_inventing_calendar(self):
         plugin = Plugin()
         snapshot = {"history": [{"date": "2026-12-01 01:52", "reward": "Add 250 MiB to your upload stats"}]}

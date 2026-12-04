@@ -67,9 +67,9 @@
   },
   "OrpheusEventClaim": {
     "name": "OPS活动奖励自动领取", "description": "领取 Orpheus 活动礼物并核验奖励记录。",
-    "labels": "站点,签到,OPS", "version": "1.0.5", "icon": "https://orpheus.network/favicon.ico",
+    "labels": "站点,签到,OPS", "version": "1.0.6", "icon": "https://orpheus.network/favicon.ico",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.5": "精简每日状态图标展示，并纠正插件版本号。", "v1.0.4": "分类并简化上传量、减少下载量和 Freeleech Token 奖励。", "v1.0.3": "按 ATH 格式展示已知奖励及领取记录。", "v1.0.2": "统一活动通知样式。", "v1.0.1": "按 BLU 布局调整设置页面。", "v1.0.0": "支持活动礼物领取、站点记录核验和缓存展示。"}
+    "history": {"v1.0.6": "修复通知中活动状态始终显示未知。", "v1.0.5": "精简每日状态图标展示，并纠正插件版本号。", "v1.0.4": "分类并简化上传量、减少下载量和 Freeleech Token 奖励。", "v1.0.3": "按 ATH 格式展示已知奖励及领取记录。", "v1.0.2": "统一活动通知样式。", "v1.0.1": "按 BLU 布局调整设置页面。", "v1.0.0": "支持活动礼物领取、站点记录核验和缓存展示。"}
   },
   "AitherEventClaim": {
     "name": "ATH活动奖励自动领取", "description": "自动发现并领取 Aither 活动奖励。",
