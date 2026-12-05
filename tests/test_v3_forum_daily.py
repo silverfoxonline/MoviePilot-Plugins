@@ -69,4 +69,22 @@ class ForumDailyTest(unittest.TestCase):
         with self.assertRaises(ValueError): self.run_with(self.nm, self.NL, [response(data={})])
         with self.assertRaises(ValueError): self.run_with(self.nm, self.NL, [response(data={'checked_in_today': False}), response(data={'checked_in_today': False})], response(data={'points': 5}))
 
+    def test_notification_and_form_show_existing_data(self):
+        for cls in (self.V2, self.NL):
+            plugin = cls()
+            for status, expected in (('签到成功', '✅'), ('已签到', 'ℹ️'), ('签到失败', '❌')):
+                title, text = plugin._notification({'status': status, 'date': '2026-12-06 09:00:00', 'reward': '10 铜币', 'message': '测试'})
+                self.assertIn(expected, title)
+                self.assertIn('🕐 时间：2026-12-06 09:00:00', text)
+                self.assertIn('🎁 获得：10 铜币', text)
+            form, defaults = plugin.get_form()
+            rows = form[0]['content']
+            self.assertEqual([row['component'] for row in rows], ['VRow'] * 4)
+            self.assertEqual(rows[1]['content'][0]['content'][0]['props']['model'], 'cookie')
+            self.assertFalse(defaults['onlyonce'])
+            plugin.get_data = lambda key: [{'date': '2026-12-06', 'status': '签到成功', 'reward': '10 铜币', 'message': '完成'}]
+            page = str(plugin.get_page())
+            self.assertIn('VChip', page)
+            self.assertIn('10 铜币', page)
+
 if __name__ == '__main__': unittest.main()

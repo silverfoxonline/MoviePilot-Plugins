@@ -109,15 +109,15 @@
   },
   "V2EXSign": {
     "name": "V2EX论坛签到", "description": "自动领取 V2EX 每日登录奖励。",
-    "labels": "站点,签到,V2EX", "version": "1.0.0", "icon": "https://www.v2ex.com/static/img/icon_rayps_64.png",
+    "labels": "站点,签到,V2EX", "version": "1.0.1", "icon": "https://www.v2ex.com/static/img/icon_rayps_64.png",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.0": "支持每日奖励领取、结果核验及签到记录。"}
+    "history": {"v1.0.1": "调整设置布局、签到历史及通知样式。", "v1.0.0": "支持每日奖励领取、结果核验及签到记录。"}
   },
   "NodeLocSign": {
     "name": "NodeLoc论坛签到", "description": "自动领取 NodeLoc 每日签到奖励。",
-    "labels": "站点,签到,NodeLoc", "version": "1.0.0", "icon": "https://www.nodeloc.com/favicon.ico",
+    "labels": "站点,签到,NodeLoc", "version": "1.0.1", "icon": "https://www.nodeloc.com/favicon.ico",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.0": "支持每日签到、结果核验及签到记录。"}
+    "history": {"v1.0.1": "调整设置布局、签到历史及通知样式。", "v1.0.0": "支持每日签到、结果核验及签到记录。"}
   },
   "nodeseeksign": {
     "name": "NodeSeek论坛签到",

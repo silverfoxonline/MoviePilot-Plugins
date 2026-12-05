@@ -21,7 +21,7 @@ class NodeLocSign(_PluginBase):
     plugin_name = "NodeLoc论坛签到"
     plugin_desc = "自动领取 NodeLoc 每日签到奖励"
     plugin_icon = "https://www.nodeloc.com/favicon.ico"
-    plugin_version = "1.0.0"
+    plugin_version = "1.0.1"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "nodelocsign_"
@@ -149,27 +149,54 @@ class NodeLocSign(_PluginBase):
             self.save_data("sign_history", ((self.get_data("sign_history") or []) + [record])[-100:])
             logger.info("[%s] %s：%s" % (self.SITE, record["status"], record["message"]))
             if self._notify:
-                self.post_message(mtype=MessageType.SiteMessage, title="【%s论坛签到】" % self.SITE,
-                                  text="状态：%s\n奖励：%s\n%s" % (record["status"], record["reward"] or "—", record["message"]))
+                title, text = self._notification(record)
+                self.post_message(mtype=MessageType.SiteMessage, title=title, text=text)
         finally:
             self._lock.release()
+
+    def _notification(self, record):
+        status = record.get("status") or "未知"
+        icon, label = {"签到成功": ("✅", "签到成功"), "已签到": ("ℹ️", "今日已签到"),
+                       "签到失败": ("❌", "签到失败")}.get(status, ("ℹ️", status))
+        title = "【%s %s论坛%s】" % (icon, self.SITE, label)
+        lines = ["📢 执行结果", "━━━━━━━━━━", "🕐 时间：%s" % (record.get("date") or "—"),
+                 "✨ 状态：%s" % status]
+        if record.get("reward"):
+            lines.append("🎁 获得：%s" % record["reward"])
+        if record.get("message"):
+            lines.append("📝 说明：%s" % record["message"])
+        lines.append("━━━━━━━━━━")
+        return title, "\n".join(lines)
 
     def get_form(self):
         switches = [("enabled", "启用插件"), ("notify", "开启通知"), ("onlyonce", "立即运行一次"), ("use_proxy", "使用代理")]
         return [{"component": "VForm", "content": [
             {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [{"component": "VSwitch", "props": {"model": key, "label": label}}]} for key, label in switches]},
             {"component": "VRow", "content": [
-                {"component": "VCol", "props": {"cols": 12, "md": 6}, "content": [{"component": "VCronField", "props": {"model": "cron", "label": "执行周期", "placeholder": "10 9 * * *"}}]},
-                {"component": "VCol", "props": {"cols": 12, "md": 6}, "content": [{"component": "VTextField", "props": {"model": "random_delay", "label": "随机延迟（分钟）", "type": "number", "min": 0, "max": 60}}]}]},
-            {"component": "VTextField", "props": {"model": "cookie", "label": self.SITE + " Cookie", "type": "password"}},
-            {"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "定时任务按 MoviePilot 时区运行；详情页只读取本地签到记录。"}}
+                {"component": "VCol", "props": {"cols": 12}, "content": [
+                    {"component": "VTextField", "props": {"model": "cookie", "label": "站点 Cookie", "type": "password", "placeholder": "请输入 " + self.SITE + " 的 Cookie"}}]}]},
+            {"component": "VRow", "content": [
+                {"component": "VCol", "props": {"cols": 12, "md": 6}, "content": [{"component": "VCronField", "props": {"model": "cron", "label": "签到周期", "placeholder": "10 9 * * *"}}]},
+                {"component": "VCol", "props": {"cols": 12, "md": 6}, "content": [{"component": "VTextField", "props": {"model": "random_delay", "label": "随机延迟（分钟）", "type": "number", "min": 0, "max": 60, "hint": "定时签到时随机延迟，立即运行不受影响。"}}]}]},
+            {"component": "VRow", "content": [
+                {"component": "VCol", "props": {"cols": 12}, "content": [
+                    {"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "【使用说明】\n1. 登录站点并复制 Cookie，填写后保存。\n2. 设置签到周期并启用插件，也可选择立即运行一次。\n3. 使用代理会读取 MoviePilot 的代理设置。\n\n定时任务按 MoviePilot 时区运行；详情页只读取本地签到记录。"}}]}]}
         ]}], {"enabled": False, "notify": True, "onlyonce": False, "use_proxy": False, "cron": "10 9 * * *", "random_delay": 0, "cookie": ""}
 
     def get_page(self):
         history = list(reversed(self.get_data("sign_history") or []))[:30]
-        rows = [{"component": "tr", "content": [{"component": "td", "text": str(row.get(key) or "—")} for key in ("date", "status", "reward", "message")]} for row in history]
+        rows = []
+        for row in history:
+            status = row.get("status") or "未知"
+            color = "success" if status == "签到成功" else "info" if status == "已签到" else "error" if status == "签到失败" else "grey"
+            reward = row.get("reward") or "—"
+            rows.append({"component": "tr", "content": [
+                {"component": "td", "props": {"class": "text-caption"}, "text": row.get("date") or "—"},
+                {"component": "td", "content": [{"component": "VChip", "props": {"color": color, "size": "small", "variant": "outlined"}, "text": status}]},
+                {"component": "td", "content": [{"component": "VChip", "props": {"color": "amber-darken-2" if reward != "—" else "grey", "size": "small", "variant": "outlined"}, "text": reward}]},
+                {"component": "td", "text": row.get("message") or "—"}]})
         return [{"component": "VCard", "props": {"variant": "outlined", "class": "mb-4"}, "content": [
-            {"component": "VCardTitle", "text": "📊 " + self.plugin_name + "历史"},
+            {"component": "VCardTitle", "props": {"class": "text-h6"}, "text": "📊 " + self.plugin_name + "历史"},
             {"component": "VCardText", "content": [{"component": "VTable", "props": {"hover": True, "density": "compact"}, "content": [
                 {"component": "thead", "content": [{"component": "tr", "content": [{"component": "th", "text": title} for title in ("时间", "状态", "奖励", "消息")]}]},
                 {"component": "tbody", "content": rows}]}]}]}]
