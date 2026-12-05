@@ -107,6 +107,18 @@
     "author": "KoWming,silverfoxonline", "level": 2, "system_version": ">=3.0.0",
     "history": {"v3.0.0": "适配 MoviePilot V3 接口。"}
   },
+  "V2EXSign": {
+    "name": "V2EX论坛签到", "description": "自动领取 V2EX 每日登录奖励。",
+    "labels": "站点,签到,V2EX", "version": "1.0.0", "icon": "https://www.v2ex.com/static/img/icon_rayps_64.png",
+    "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
+    "history": {"v1.0.0": "支持每日奖励领取、结果核验及签到记录。"}
+  },
+  "NodeLocSign": {
+    "name": "NodeLoc论坛签到", "description": "自动领取 NodeLoc 每日签到奖励。",
+    "labels": "站点,签到,NodeLoc", "version": "1.0.0", "icon": "https://www.nodeloc.com/favicon.ico",
+    "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
+    "history": {"v1.0.0": "支持每日签到、结果核验及签到记录。"}
+  },
   "nodeseeksign": {
     "name": "NodeSeek论坛签到",
     "description": "自动完成 NodeSeek 论坛每日签到。",

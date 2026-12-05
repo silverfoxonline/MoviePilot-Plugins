@@ -10,6 +10,10 @@ https://github.com/silverfoxonline/MoviePilot-Plugins
 
 ## 插件
 
+### V2EX论坛签到、NodeLoc论坛签到（MoviePilot V3）
+
+分别使用插件中填写的站点 Cookie，按计划或立即执行每日奖励领取；支持通知、代理、随机延迟和本地签到历史。默认不启用定时任务。V2EX 按网页提供的当次链接领取并复查状态；NodeLoc 先查询今日状态，领取后再次核验。首次使用须在插件设置中填写对应站点 Cookie。
+
 BLU、SP、ATH、OPS、HP 和月月活动奖励插件的设置页、统计页和通知应尽量保持一致；各站点未提供或无法确认的数据保留未知，不推测填充。
 插件版本与 MoviePilot 平台版本分别管理：继续使用各插件的 1.x 版本序列，修复按补丁版本递增；平台兼容性通过清单的 `system_version` 标识。
 
