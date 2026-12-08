@@ -25,7 +25,7 @@ class AitherEventClaim(_PluginBase):
     plugin_name = "ATH活动领取"
     plugin_desc = "自动发现 Aither 全部活动，逐个领取当天奖励"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/aither.ico"
-    plugin_version = "1.0.5"
+    plugin_version = "1.0.6"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "aithereventclaim_"
@@ -52,9 +52,19 @@ class AitherEventClaim(_PluginBase):
     _stopping = False
     _run_lock = threading.Lock()
 
+    _failure_retry_lock = threading.RLock()
+    _failure_retries = 3
+    _failure_stopping = False
+
     def init_plugin(self, config: dict = None):
         self.stop_service()
         config = config or {}
+        self._stop_failure_retry()
+        try:
+            self._failure_retries = min(max(int(config.get("failure_retries", 3)), 0), 10)
+        except (TypeError, ValueError):
+            self._failure_retries = 3
+        self._failure_stopping = False
         self._enabled = config.get("enabled", False)
         self._onlyonce = bool(config.get("onlyonce", False))
         self._notify = config.get("notify", True)
@@ -107,6 +117,7 @@ class AitherEventClaim(_PluginBase):
         return services
 
     def stop_service(self):
+        self._stop_failure_retry()
         # APScheduler 在 shutdown 中持有 jobstores 锁；等待正在运行的
         # 领取回调会与回调中的 get_job 互锁。先移交引用，再非阻塞退出。
         with self._scheduler_lock:
@@ -351,12 +362,14 @@ class AitherEventClaim(_PluginBase):
         message = str(err) if isinstance(err, ValueError) else f"请求或处理异常（{type(err).__name__}），下次运行将重新检查"
         return {"status": "失败", "message": message}
 
-    def claim_rewards(self, expected_date: str = "", onlyonce: bool = False):
+    def claim_rewards(self, expected_date: str = "", onlyonce: bool = False, failure_attempt: int = 0):
         now = self._now()
-        if not self._run_lock.acquire(blocking=onlyonce):
+        if not self._run_lock.acquire(blocking=onlyonce or bool(failure_attempt)):
             logger.info("[AitherEventClaim] 已有任务运行，本次跳过")
             return
         try:
+            if failure_attempt and self._failure_stopping:
+                return
             if onlyonce:
                 config = self.get_config() or {}
                 if not config.get("onlyonce", self._onlyonce):
@@ -384,6 +397,7 @@ class AitherEventClaim(_PluginBase):
             pending_date = next((r.get("site_date") for r in results if r.get("status") == "待开放"), None)
             if not expected_date and pending_date:
                 used = usage.get("count", 0) if usage.get("date") == pending_date else 0
+            self._schedule_failure_retry(any(r.get("status") == "失败" for r in results), failure_attempt)
             self._schedule_retry(results, used)
             checked = self._now().strftime("%Y-%m-%d %H:%M:%S")
             snapshots = self.get_data("event_snapshots") or {}
@@ -463,6 +477,45 @@ class AitherEventClaim(_PluginBase):
                 result["status"] = "失败"
                 result["message"] += f"；安排补查失败（{type(err).__name__}）"
 
+    def _schedule_failure_retry(self, failed: bool, attempt: int = 0):
+        """失败后两分钟重新检查；重试前必须重新读取页面。"""
+        with self._failure_retry_lock:
+            timer = getattr(self, "_failure_timer", None)
+            if not failed:
+                if timer:
+                    timer.cancel()
+                    self._failure_timer = None
+                return
+            if timer or self._failure_stopping or attempt >= self._failure_retries:
+                return
+            local_date = datetime.datetime.now(pytz.timezone(settings.TZ)).date()
+            utc_date = datetime.datetime.now(datetime.timezone.utc).date()
+
+            def retry():
+                with self._failure_retry_lock:
+                    if self._failure_stopping or self._failure_timer is not timer:
+                        return
+                    self._failure_timer = None
+                if (datetime.datetime.now(pytz.timezone(settings.TZ)).date() != local_date or
+                        datetime.datetime.now(datetime.timezone.utc).date() != utc_date):
+                    logger.info("[AitherEventClaim] 失败重试已跨日，取消执行")
+                    return
+                self.claim_rewards(failure_attempt=attempt + 1)
+
+            timer = threading.Timer(120, retry)
+            timer.daemon = True
+            self._failure_timer = timer
+            timer.start()
+            logger.info(f"[AitherEventClaim] 失败后将在 2 分钟重试（第 {attempt + 1}/{self._failure_retries} 次）")
+
+    def _stop_failure_retry(self):
+        with self._failure_retry_lock:
+            self._failure_stopping = True
+            timer = getattr(self, "_failure_timer", None)
+            self._failure_timer = None
+            if timer:
+                timer.cancel()
+
     def get_form(self) -> Tuple[List[dict], Dict[str, Any]]:
         fields = [
             ("VSwitch", "enabled", "启用插件", {}),
@@ -484,6 +537,7 @@ class AitherEventClaim(_PluginBase):
                         "min": minimum, "max": maximum, "hint": hint},
                 }],
             } for model, label, minimum, maximum, hint in (
+                ("failure_retries", "失败重试次数", 0, 10, "默认 3 次；每次间隔 2 分钟，0 表示关闭。"),
                 ("random_delay", "随机延迟（分钟）", 0, 60, "Cron 到点后随机延迟 0～N 分钟；0 表示关闭。"),
                 ("retry_interval_hours", "未开放补查间隔（小时）", 1, 24, "默认 6 小时；仅当天奖励未开放时补查，站点日期变化后不提交领取。"),
                 ("max_retries", "当日最多补查次数", 0, 3, "默认 2 次；0 表示不补查，不计 Cron 和立即运行；多个活动共用一次补查。"),
@@ -498,7 +552,7 @@ class AitherEventClaim(_PluginBase):
             {"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text":
                 "自动从 /events 获取所有活动并分别领取，以网页可领卡片为准。随机延迟只影响 Cron；补查会重新检查全部活动，已领取不重复提交。单个活动失败不影响其他活动。详情页只展示缓存，不访问站点。"}},
         ]}], {"enabled": False, "notify": True, "onlyonce": False, "cron": self.DEFAULT_CRON, "cookie": "",
-              "random_delay": 0, "retry_interval_hours": self.RETRY_INTERVAL_HOURS, "max_retries": self.MAX_RETRIES}
+              "random_delay": 0, "retry_interval_hours": self.RETRY_INTERVAL_HOURS, "max_retries": self.MAX_RETRIES, "failure_retries": 3}
 
     @staticmethod
     def _table(headers: tuple, keys: tuple, rows: List[dict]) -> dict:

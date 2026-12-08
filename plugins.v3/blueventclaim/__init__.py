@@ -27,7 +27,7 @@ class BLUEventClaim(_PluginBase):
     plugin_name = "BLU活动领取"
     plugin_desc = "通过 BLU 网页接口自动领取当天 Event 奖励"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png"
-    plugin_version = "1.0.12"
+    plugin_version = "1.0.13"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "blueventclaim_"
@@ -54,9 +54,19 @@ class BLUEventClaim(_PluginBase):
     _scheduler: Optional[BackgroundScheduler] = None
     _claim_lock = threading.Lock()
 
+    _failure_retry_lock = threading.RLock()
+    _failure_retries = 3
+    _failure_stopping = False
+
     def init_plugin(self, config: dict = None):
         """读取配置，并按需安排一次性领取。"""
         self.stop_service()
+        config = config or {}
+        try:
+            self._failure_retries = min(max(int(config.get("failure_retries", 3)), 0), 10)
+        except (TypeError, ValueError):
+            self._failure_retries = 3
+        self._failure_stopping = False
         if config:
             self._enabled = config.get("enabled", False)
             self._onlyonce = config.get("onlyonce", False)
@@ -115,6 +125,7 @@ class BLUEventClaim(_PluginBase):
 
     def stop_service(self):
         """停止插件自行创建的一次性调度器。"""
+        self._stop_failure_retry()
         if self._scheduler:
             self._scheduler.remove_all_jobs()
             if self._scheduler.running:
@@ -131,11 +142,12 @@ class BLUEventClaim(_PluginBase):
             "random_delay": self._random_delay,
             "retry_interval_hours": self._retry_interval_hours,
             "max_retries": self._max_retries,
+            "failure_retries": self._failure_retries,
             "event_url": self._event_url,
             "cookie": self._cookie,
         })
 
-    def _claim_reward(self, retry_count: int = 0, expected_date: str = "", onlyonce: bool = False):
+    def _claim_reward(self, retry_count: int = 0, expected_date: str = "", onlyonce: bool = False, failure_attempt: int = 0):
         """串行执行一次领取，并保存可审计的结果。"""
         if self._event_finished():
             logger.info("[BLUEventClaim] 当前活动已结束，跳过领取")
@@ -149,16 +161,20 @@ class BLUEventClaim(_PluginBase):
         if expected_date and now.date().isoformat() != expected_date:
             logger.info("[BLUEventClaim] 重试已跨日，跳过过期任务")
             return
-        if not self._claim_lock.acquire(blocking=False):
+        if not self._claim_lock.acquire(blocking=bool(failure_attempt)):
             logger.warning("[BLUEventClaim] 已有领取任务运行，本次跳过")
             return
         try:
+            if failure_attempt and self._failure_stopping:
+                return
             result = self._do_claim()
         except Exception as err:
             logger.exception(f"[BLUEventClaim] 领取异常: {err}")
             result = {"status": "失败", "message": str(err)}
         finally:
             self._claim_lock.release()
+
+        self._schedule_failure_retry(result.get("status") == "失败", failure_attempt)
 
         if result["status"] == "待开放":
             run_date = now + datetime.timedelta(hours=self._retry_interval_hours)
@@ -714,6 +730,45 @@ class BLUEventClaim(_PluginBase):
             return {"status": "失败", "message": f"{action}失败（HTTP {response.status_code}）"}
         return None
 
+    def _schedule_failure_retry(self, failed: bool, attempt: int = 0):
+        """失败后两分钟重新检查；重试前必须重新读取页面。"""
+        with self._failure_retry_lock:
+            timer = getattr(self, "_failure_timer", None)
+            if not failed:
+                if timer:
+                    timer.cancel()
+                    self._failure_timer = None
+                return
+            if timer or self._failure_stopping or attempt >= self._failure_retries:
+                return
+            local_date = datetime.datetime.now(pytz.timezone(settings.TZ)).date()
+            utc_date = datetime.datetime.now(datetime.timezone.utc).date()
+
+            def retry():
+                with self._failure_retry_lock:
+                    if self._failure_stopping or self._failure_timer is not timer:
+                        return
+                    self._failure_timer = None
+                if (datetime.datetime.now(pytz.timezone(settings.TZ)).date() != local_date or
+                        datetime.datetime.now(datetime.timezone.utc).date() != utc_date):
+                    logger.info("[BLUEventClaim] 失败重试已跨日，取消执行")
+                    return
+                self._claim_reward(failure_attempt=attempt + 1)
+
+            timer = threading.Timer(120, retry)
+            timer.daemon = True
+            self._failure_timer = timer
+            timer.start()
+            logger.info(f"[BLUEventClaim] 失败后将在 2 分钟重试（第 {attempt + 1}/{self._failure_retries} 次）")
+
+    def _stop_failure_retry(self):
+        with self._failure_retry_lock:
+            self._failure_stopping = True
+            timer = getattr(self, "_failure_timer", None)
+            self._failure_timer = None
+            if timer:
+                timer.cancel()
+
     def get_form(self) -> Tuple[List[dict], Dict[str, Any]]:
         """返回插件配置表单。"""
         zone = pytz.timezone(settings.TZ)
@@ -830,7 +885,9 @@ class BLUEventClaim(_PluginBase):
                         "hint": "填写后优先使用此 Cookie；不会写入插件日志或领取历史。",
                     }}],
                 }],
-            }, {
+            }, {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [
+                {"component": "VTextField", "props": {"model": "failure_retries", "label": "失败重试次数", "type": "number", "min": 0, "max": 10,
+                    "hint": "默认 3 次；每次间隔 2 分钟，0 表示关闭。"}}]}]}, {
                 "component": "VAlert",
                 "props": {
                     "type": "info",
@@ -844,6 +901,7 @@ class BLUEventClaim(_PluginBase):
             "notify": True,
             "cron": self.DEFAULT_CRON,
             "random_delay": 0,
+            "failure_retries": 3,
             "retry_interval_hours": self.RETRY_INTERVAL_HOURS,
             "max_retries": self.MAX_RETRIES,
             "event_url": self.DEFAULT_EVENT_URL,

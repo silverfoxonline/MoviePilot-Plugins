@@ -65,7 +65,7 @@ class HappyFappyEventClaim(_PluginBase):
     plugin_name = "HP活动领取"
     plugin_desc = "领取 HappyFappy 活动礼物并展示领取记录"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/happyfappy.ico"
-    plugin_version = "1.0.7"
+    plugin_version = "1.0.8"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "happyfappyeventclaim_"
@@ -82,8 +82,18 @@ class HappyFappyEventClaim(_PluginBase):
     _random_delay = 0
     _lock = threading.Lock()
 
+    _failure_retry_lock = threading.RLock()
+    _failure_retries = 3
+    _failure_stopping = False
+
     def init_plugin(self, config: dict = None):
         config = config or {}
+        self._stop_failure_retry()
+        try:
+            self._failure_retries = min(max(int(config.get("failure_retries", 3)), 0), 10)
+        except (TypeError, ValueError):
+            self._failure_retries = 3
+        self._failure_stopping = False
         self._enabled = bool(config.get("enabled", False))
         self._onlyonce = bool(config.get("onlyonce", False))
         self._notify = bool(config.get("notify", True))
@@ -119,7 +129,7 @@ class HappyFappyEventClaim(_PluginBase):
         return services
 
     def stop_service(self):
-        pass
+        self._stop_failure_retry()
 
     @classmethod
     def _parse(cls, page: str) -> dict:
@@ -199,10 +209,12 @@ class HappyFappyEventClaim(_PluginBase):
                 raise ValueError("领取后未能核验原日期的状态")
             return {**after, "status": "成功", "message": "已核验原日期的领取状态"}
 
-    def claim_rewards(self, onlyonce: bool = False):
-        if not self._lock.acquire(blocking=False):
+    def claim_rewards(self, onlyonce: bool = False, failure_attempt: int = 0):
+        if not self._lock.acquire(blocking=bool(failure_attempt)):
             return
         try:
+            if failure_attempt and self._failure_stopping:
+                return
             if onlyonce:
                 config = self.get_config() or {}
                 if not config.get("onlyonce", self._onlyonce):
@@ -215,6 +227,7 @@ class HappyFappyEventClaim(_PluginBase):
             except Exception as err:
                 message = str(err) if isinstance(err, ValueError) else f"请求或处理异常（{type(err).__name__}）"
                 result = {"status": "失败", "message": message, "reward": ""}
+            self._schedule_failure_retry(result.get("status") == "失败", failure_attempt)
             record = {"time": self._now().strftime("%Y-%m-%d %H:%M:%S"), **{k: result.get(k, "") for k in ("status", "message", "reward")}}
             self.save_data("logs", ((self.get_data("logs") or []) + [record])[-100:])
             logger.info(f"[HappyFappyEventClaim] {record['status']}：{record['message']}")
@@ -260,6 +273,45 @@ class HappyFappyEventClaim(_PluginBase):
         lines.append("━━━━━━━━━━━━━━")
         return "\n".join(lines)
 
+    def _schedule_failure_retry(self, failed: bool, attempt: int = 0):
+        """失败后两分钟重新检查；重试前必须重新读取页面。"""
+        with self._failure_retry_lock:
+            timer = getattr(self, "_failure_timer", None)
+            if not failed:
+                if timer:
+                    timer.cancel()
+                    self._failure_timer = None
+                return
+            if timer or self._failure_stopping or attempt >= self._failure_retries:
+                return
+            local_date = datetime.datetime.now(pytz.timezone(settings.TZ)).date()
+            utc_date = datetime.datetime.now(datetime.timezone.utc).date()
+
+            def retry():
+                with self._failure_retry_lock:
+                    if self._failure_stopping or self._failure_timer is not timer:
+                        return
+                    self._failure_timer = None
+                if (datetime.datetime.now(pytz.timezone(settings.TZ)).date() != local_date or
+                        datetime.datetime.now(datetime.timezone.utc).date() != utc_date):
+                    logger.info("[HappyFappyEventClaim] 失败重试已跨日，取消执行")
+                    return
+                self.claim_rewards(failure_attempt=attempt + 1)
+
+            timer = threading.Timer(120, retry)
+            timer.daemon = True
+            self._failure_timer = timer
+            timer.start()
+            logger.info(f"[HappyFappyEventClaim] 失败后将在 2 分钟重试（第 {attempt + 1}/{self._failure_retries} 次）")
+
+    def _stop_failure_retry(self):
+        with self._failure_retry_lock:
+            self._failure_stopping = True
+            timer = getattr(self, "_failure_timer", None)
+            self._failure_timer = None
+            if timer:
+                timer.cancel()
+
     def get_form(self) -> Tuple[List[dict], Dict[str, Any]]:
         fields = [("VSwitch", "enabled", "启用插件"), ("VSwitch", "onlyonce", "立即运行一次"),
                   ("VSwitch", "notify", "成功或失败时通知（立即运行也通知）"), ("VCronField", "cron", "执行周期")]
@@ -277,8 +329,11 @@ class HappyFappyEventClaim(_PluginBase):
             {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12}, "content": [
                 {"component": "VTextField", "props": {"model": "cookie", "label": "HP Cookie（可选）", "type": "password",
                     "placeholder": "留空则读取 MoviePilot 的 HP 站点 Cookie", "hint": "填写后优先使用此 Cookie；不会写入插件日志或领取历史。"}}]}]},
+            {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [
+                {"component": "VTextField", "props": {"model": "failure_retries", "label": "失败重试次数", "type": "number", "min": 0, "max": 10,
+                    "hint": "默认 3 次；每次间隔 2 分钟，0 表示关闭。"}}]}]},
             {"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "仅定时或立即运行时访问 HP；打开详情页只读取本地缓存。已领取时读取活动页面一次；需要领取时提交后重新读取核验。随机延迟只影响 Cron 定时任务。"}}
-        ]}], {"enabled": False, "onlyonce": False, "notify": True, "cron": self.DEFAULT_CRON, "random_delay": 0, "cookie": ""}
+        ]}], {"enabled": False, "onlyonce": False, "notify": True, "cron": self.DEFAULT_CRON, "random_delay": 0, "cookie": "", "failure_retries": 3}
 
     @staticmethod
     def _table(headers, rows):
