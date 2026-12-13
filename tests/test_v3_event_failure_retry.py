@@ -44,6 +44,35 @@ class FakeTimer:
 
 
 class FailureRetryTest(unittest.TestCase):
+    def test_blu_notifies_when_retry_confirms_already_claimed(self):
+        spec = importlib.util.spec_from_file_location("blu_retry_notification", ROOT / "plugins.v3/blueventclaim/__init__.py")
+        loaded = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, STUBS):
+            spec.loader.exec_module(loaded)
+        plugin = loaded.BLUEventClaim()
+        data = {}
+        plugin.get_data = data.get
+        plugin.save_data = lambda key, value: data.update({key: value})
+        plugin.get_config = Mock(return_value={})
+        plugin.update_config = Mock()
+        plugin.post_message = Mock()
+        plugin.init_plugin({"failure_retries": 3, "notify": True})
+        days = [{"date": "Dec 12", "status": "已领取", "rewards": ["100 BON"]}]
+        values = [{"status": "失败", "message": "response lost"},
+                  {"status": "已领取", "message": "已确认", "reward": "100 BON",
+                   "event_title": "BLU Event", **plugin._summarize_days(days)}]
+        FakeTimer.timers = []
+        with patch.object(loaded.threading, "Timer", FakeTimer), patch.object(plugin, "_do_claim", side_effect=values), \
+             patch.object(loaded.BLUEventClaim, "_notification_activity_status", return_value="进行中"):
+            plugin._claim_reward()
+            self.assertEqual(plugin.post_message.call_count, 1)
+            FakeTimer.timers[0].fire()
+            self.assertEqual(plugin.post_message.call_count, 2)
+            text = plugin.post_message.call_args.kwargs["text"]
+            self.assertIn("本次执行：已领取", text)
+            self.assertIn("领取内容：BON 100", text)
+        plugin.stop_service()
+
     def test_retry_rechecks_and_stops_when_already_claimed(self):
         for folder, name in PLUGINS.items():
             with self.subTest(plugin=name):

@@ -27,7 +27,7 @@ class BLUEventClaim(_PluginBase):
     plugin_name = "BLU活动领取"
     plugin_desc = "通过 BLU 网页接口自动领取当天 Event 奖励"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png"
-    plugin_version = "1.0.13"
+    plugin_version = "1.0.14"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "blueventclaim_"
@@ -246,7 +246,8 @@ class BLUEventClaim(_PluginBase):
         else:
             logger.info(log_message)
 
-        if self._notify and (onlyonce or record["status"] in ("成功", "失败", "已结束")):
+        if self._notify and (onlyonce or record["status"] in ("成功", "失败", "已结束") or
+                             (failure_attempt > 0 and record["status"] == "已领取")):
             self.post_message(
                 mtype=NotificationType.SiteMessage,
                 title="【🎁 BLU活动奖励】",
