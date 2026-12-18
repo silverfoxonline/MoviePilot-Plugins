@@ -27,7 +27,7 @@ class BLUEventClaim(_PluginBase):
     plugin_name = "BLU活动领取"
     plugin_desc = "通过 BLU 网页接口自动领取当天 Event 奖励"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png"
-    plugin_version = "1.0.14"
+    plugin_version = "1.0.15"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "blueventclaim_"
@@ -45,6 +45,7 @@ class BLUEventClaim(_PluginBase):
     _enabled = False
     _onlyonce = False
     _notify = True
+    _use_proxy = False
     _cron = DEFAULT_CRON
     _random_delay = 0
     _retry_interval_hours = RETRY_INTERVAL_HOURS
@@ -70,6 +71,7 @@ class BLUEventClaim(_PluginBase):
         if config:
             self._enabled = config.get("enabled", False)
             self._onlyonce = config.get("onlyonce", False)
+            self._use_proxy = config.get("use_proxy", False)
             self._notify = config.get("notify", True)
             self._cron = config.get("cron") or self.DEFAULT_CRON
             try:
@@ -137,6 +139,7 @@ class BLUEventClaim(_PluginBase):
         self.update_config({
             "enabled": self._enabled,
             "onlyonce": False,
+            "use_proxy": self._use_proxy,
             "notify": self._notify,
             "cron": self._cron,
             "random_delay": self._random_delay,
@@ -335,7 +338,9 @@ class BLUEventClaim(_PluginBase):
             return {"status": "失败", "message": "未填写 Cookie，MoviePilot 中也未找到 BLU 站点 Cookie"}
 
         user_agent = (site.ua if site else "") or settings.USER_AGENT
-        proxies = settings.PROXY if site and site.proxy else None
+        proxies = settings.PROXY if self._use_proxy or (site and site.proxy) else None
+        if self._use_proxy and not proxies:
+            return {"status": "失败", "message": "已开启使用代理，请先配置 MoviePilot 代理"}
 
         session = requests.Session()
         request = RequestUtils(
@@ -818,16 +823,24 @@ class BLUEventClaim(_PluginBase):
                 }, {
                     "component": "VCol",
                     "props": {"cols": 12, "md": 3},
+                    "content": [{"component": "VSwitch", "props": {
+                        "model": "use_proxy", "label": "使用代理",
+                        "hint": "开启后使用 MoviePilot 代理，关闭时沿用 BLU 站点设置。",
+                        "persistent-hint": True,
+                    }}],
+                }],
+            }, {
+                "component": "VRow",
+                "content": [{
+                    "component": "VCol",
+                    "props": {"cols": 12, "md": 3},
                     "content": [{"component": "VCronField", "props": {
                         "model": "cron", "label": "执行周期", "placeholder": self.DEFAULT_CRON,
                     }}, {
                         "component": "div",
                         "props": {"class": "text-body-2 mt-2", "innerHTML": timezone_display},
                     }],
-                }],
-            }, {
-                "component": "VRow",
-                "content": [{
+                }, {
                     "component": "VCol",
                     "props": {"cols": 12, "md": 3},
                     "content": [{"component": "VTextField", "props": {
@@ -840,7 +853,7 @@ class BLUEventClaim(_PluginBase):
                     }}],
                 }, {
                     "component": "VCol",
-                    "props": {"cols": 12, "md": 9},
+                    "props": {"cols": 12, "md": 6},
                     "content": [{"component": "VTextField", "props": {
                         "model": "event_url",
                         "label": "BLU 活动详情页",
@@ -899,6 +912,7 @@ class BLUEventClaim(_PluginBase):
         }], {
             "enabled": False,
             "onlyonce": False,
+            "use_proxy": False,
             "notify": True,
             "cron": self.DEFAULT_CRON,
             "random_delay": 0,

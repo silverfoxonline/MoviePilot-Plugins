@@ -85,9 +85,9 @@
   },
   "BLUEventClaim": {
     "name": "BLU活动领取", "description": "自动领取 Blutopia 活动奖励。",
-    "labels": "站点,签到,BLU", "version": "1.0.14", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png",
+    "labels": "站点,签到,BLU", "version": "1.0.15", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png",
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
-    "history": {"v1.0.14": "失败重试确认已领取时发送结果通知。", "v1.0.13": "领取失败后支持每两分钟自动重试，次数可配置。", "v1.0.12": "缩短插件显示名称。", "v1.0.11": "使用插件库托管的站点图标。", "v1.0.10": "适配 MoviePilot V3 并精简每日状态图标展示。", "v1.0.9": "按活动状态停止领取。"}
+    "history": {"v1.0.15": "新增使用 MoviePilot 代理的开关。", "v1.0.14": "失败重试确认已领取时发送结果通知。", "v1.0.13": "领取失败后支持每两分钟自动重试，次数可配置。", "v1.0.12": "缩短插件显示名称。", "v1.0.11": "使用插件库托管的站点图标。", "v1.0.10": "适配 MoviePilot V3 并精简每日状态图标展示。", "v1.0.9": "按活动状态停止领取。"}
   },
   "DownloadTaskTagCustom": {
     "name": "下载任务标签自定义", "description": "根据 Tracker 域名为下载任务添加自定义标签。",

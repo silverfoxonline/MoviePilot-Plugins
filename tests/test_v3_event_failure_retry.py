@@ -44,6 +44,36 @@ class FakeTimer:
 
 
 class FailureRetryTest(unittest.TestCase):
+    def test_blu_proxy_selection(self):
+        spec = importlib.util.spec_from_file_location("blu_proxy", ROOT / "plugins.v3/blueventclaim/__init__.py")
+        loaded = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, STUBS):
+            spec.loader.exec_module(loaded)
+        proxy = {"https": "http://proxy.invalid"}
+        loaded.settings = types.SimpleNamespace(PROXY=proxy, USER_AGENT="test", TZ="UTC")
+        loaded.SiteOper = Mock()
+        loaded.RequestUtils = Mock(side_effect=RuntimeError("offline"))
+        plugin = loaded.BLUEventClaim()
+        form, defaults = plugin.get_form()
+        self.assertFalse(defaults["use_proxy"])
+        self.assertIn("use_proxy", str(form))
+        plugin.update_config = Mock()
+        plugin.get_data = Mock(return_value=None)
+        for enabled, site, expected in [
+            (False, None, None), (False, Mock(proxy=True), proxy), (True, None, proxy),
+        ]:
+            loaded.SiteOper.return_value.get_by_domain.return_value = site
+            plugin.init_plugin({"cookie": "test", "use_proxy": enabled})
+            plugin._save_config()
+            self.assertEqual(plugin.update_config.call_args.args[0]["use_proxy"], enabled)
+            with self.assertRaisesRegex(RuntimeError, "offline"):
+                plugin._do_claim()
+            self.assertEqual(loaded.RequestUtils.call_args.kwargs["proxies"], expected)
+        loaded.settings.PROXY = None
+        loaded.RequestUtils.reset_mock()
+        self.assertIn("代理", plugin._do_claim()["message"])
+        loaded.RequestUtils.assert_not_called()
+
     def test_blu_notifies_when_retry_confirms_already_claimed(self):
         spec = importlib.util.spec_from_file_location("blu_retry_notification", ROOT / "plugins.v3/blueventclaim/__init__.py")
         loaded = importlib.util.module_from_spec(spec)
