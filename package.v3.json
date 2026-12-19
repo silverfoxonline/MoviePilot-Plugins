@@ -83,6 +83,12 @@
     "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
     "history": {"v1.0.13": "领取失败后支持每两分钟自动重试，次数可配置。", "v1.0.12": "缩短插件显示名称。", "v1.0.11": "使用插件库托管的站点图标。", "v1.0.10": "适配 MoviePilot V3、收纳历史活动并处理列表移除。", "v1.0.9": "根据站点日期识别活动结束。"}
   },
+  "TLEventClaim": {
+    "name": "TL活动领取", "description": "自动发现 TorrentLeech 节日礼物入口并领取每日奖励。",
+    "labels": "站点,签到,TL", "version": "1.0.0", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/torrentleech.ico",
+    "author": "silverfoxonline", "level": 1, "system_version": ">=3.0.0",
+    "history": {"v1.0.0": "支持每日礼物、代理开关、自动补查、通知和跨年日历统计。"}
+  },
   "BLUEventClaim": {
     "name": "BLU活动领取", "description": "自动领取 Blutopia 活动奖励。",
     "labels": "站点,签到,BLU", "version": "1.0.15", "icon": "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png",
