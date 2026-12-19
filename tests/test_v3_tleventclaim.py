@@ -13,7 +13,6 @@ def page(text):
     return Mock(status_code=200, text=text)
 
 
-HOME = '<a href="/profile/test/gifts">Gifts</a>'
 CALENDAR = """
 <script>var giftUserID = 42;</script>
 <div id="2026-12-29" class="giftDay"><span>Sorry, you missed the gift of this day...</span></div>
@@ -34,7 +33,7 @@ class TLTest(unittest.TestCase):
         self.tl.SiteOper.return_value.get_by_domain.return_value = None
         self.tl.requests = MagicMock()
         self.session = self.tl.requests.Session.return_value.__enter__.return_value
-        self.session.get.side_effect = [page(HOME), page(CALENDAR)]
+        self.session.get.return_value = page(CALENDAR)
         self.plugin = self.tl.TLEventClaim()
         self.data = {}
         self.plugin.get_data = self.data.get
@@ -58,15 +57,30 @@ class TLTest(unittest.TestCase):
         self.assertIn("2027-01-01", str(self.plugin.get_page()))
         self.assertFalse(self.plugin.get_form()[1]["use_proxy"])
         self.assertEqual(self.plugin._do_claim(datetime.date(2027, 1, 2))["status"], "已结束")
-        self.assertEqual(self.session.get.call_count, 2)
+        self.session.get.assert_called_once_with(self.plugin.DEFAULT_GIFT_URL, timeout=30, allow_redirects=False)
+        self.assertEqual(self.plugin.get_form()[1]["gift_url"], self.plugin.DEFAULT_GIFT_URL)
 
     def test_claimed(self):
         self.assertEqual(self.plugin._do_claim(datetime.date(2026, 12, 30))["reward"], "388 TL Points")
         self.session.post.assert_not_called()
 
-    def test_missing_link_or_login(self):
-        self.session.get.side_effect = [page("/user/account/logout"), page("login")]
-        self.assertEqual(self.plugin._do_claim(self.today)["status"], "待开放")
+    def test_custom_url(self):
+        url = "https://www.torrentleech.org/profile/test/gifts"
+        self.plugin.init_plugin({"cookie": "test", "gift_url": url})
+        self.plugin.update_config = Mock()
+        self.plugin._save_config()
+        self.assertEqual(self.plugin.update_config.call_args.args[0]["gift_url"], url)
+        self.plugin._do_claim(datetime.date(2026, 12, 30))
+        self.session.get.assert_called_once_with(url, timeout=30, allow_redirects=False)
+
+    def test_invalid_url(self):
+        self.plugin.init_plugin({"cookie": "test", "gift_url": "https://www.torrentleech.org.evil.invalid/profile/test/gifts"})
+        self.assertEqual(self.plugin._do_claim(self.today)["status"], "失败")
+        self.session.get.assert_not_called()
+        self.session.post.assert_not_called()
+
+    def test_login(self):
+        self.session.get.return_value = page("login")
         self.assertEqual(self.plugin._do_claim(self.today)["status"], "失败")
         self.session.post.assert_not_called()
 

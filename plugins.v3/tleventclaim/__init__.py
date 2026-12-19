@@ -25,7 +25,7 @@ class TLEventClaim(_PluginBase):
     plugin_name = "TL活动领取"
     plugin_desc = "通过 TL 网页接口自动领取每日节日礼物"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/torrentleech.ico"
-    plugin_version = "1.0.0"
+    plugin_version = "1.0.1"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "tleventclaim_"
@@ -33,6 +33,7 @@ class TLEventClaim(_PluginBase):
     auth_level = 1
 
     DEFAULT_EVENT_URL = "https://www.torrentleech.org"
+    DEFAULT_GIFT_URL = "https://www.torrentleech.org/profile/silverfoxonline/gifts"
     DEFAULT_CRON = "5 9 * * *"
     REQUEST_TIMEOUT = 30
     MAX_HISTORY = 10
@@ -48,6 +49,7 @@ class TLEventClaim(_PluginBase):
     _retry_interval_hours = RETRY_INTERVAL_HOURS
     _max_retries = MAX_RETRIES
     _event_url = DEFAULT_EVENT_URL
+    _gift_url = DEFAULT_GIFT_URL
     _cookie = ""
     _scheduler: Optional[BackgroundScheduler] = None
     _claim_lock = threading.Lock()
@@ -60,6 +62,7 @@ class TLEventClaim(_PluginBase):
         """读取配置，并按需安排一次性领取。"""
         self.stop_service()
         config = config or {}
+        self._gift_url = (config.get("gift_url") or "").strip() or self.DEFAULT_GIFT_URL
         try:
             self._failure_retries = min(max(int(config.get("failure_retries", 3)), 0), 10)
         except (TypeError, ValueError):
@@ -142,6 +145,7 @@ class TLEventClaim(_PluginBase):
             "retry_interval_hours": self._retry_interval_hours,
             "max_retries": self._max_retries,
             "failure_retries": self._failure_retries,
+            "gift_url": self._gift_url,
             "cookie": self._cookie,
         })
 
@@ -318,16 +322,9 @@ class TLEventClaim(_PluginBase):
 
     def _claim_gift(self, session, date):
         origin = self.DEFAULT_EVENT_URL
-        home = session.get(origin + "/", timeout=self.REQUEST_TIMEOUT, allow_redirects=False)
-        error = self._response_error(home, "读取 TL 首页")
-        if error:
-            return error
-        link = re.search(r'href=["\'](/profile/[^/"\'?#\s]+/gifts)/?["\']', home.text)
-        if not link:
-            if "/user/account/logout" not in home.text:
-                return {"status": "失败", "message": "未识别登录状态，请检查 Cookie 或站点验证"}
-            return {"status": "待开放", "message": "首页暂未显示 Gifts 入口"}
-        url = origin + link[1]
+        url = self._gift_url
+        if not re.fullmatch(r"https://www\.torrentleech\.org/profile/[^/?#\\\s]+/gifts/?", url):
+            return {"status": "失败", "message": "请填写有效的 TL 礼物页地址（https://www.torrentleech.org/profile/用户名/gifts）"}
         page = session.get(url, timeout=self.REQUEST_TIMEOUT, allow_redirects=False)
         error = self._response_error(page, "读取礼物日历")
         if error:
@@ -537,9 +534,10 @@ class TLEventClaim(_PluginBase):
                 }, {
                     "component": "VCol",
                     "props": {"cols": 12, "md": 6},
-                    "content": [{"component": "VAlert", "props": {
-                        "type": "info", "variant": "tonal",
-                        "text": "自动查找 TL 首页 Gifts 入口。每日 08:00（北京时间）更新，按 GMT 日期领取。",
+                    "content": [{"component": "VTextField", "props": {
+                        "model": "gift_url", "label": "TL 礼物页地址",
+                        "placeholder": self.DEFAULT_GIFT_URL,
+                        "hint": "直接访问此地址。请确认用户名与 Cookie 一致，每天北京时间 08:00 更新。",
                     }}],
                 }],
             }, {
@@ -600,6 +598,7 @@ class TLEventClaim(_PluginBase):
             "failure_retries": 3,
             "retry_interval_hours": self.RETRY_INTERVAL_HOURS,
             "max_retries": self.MAX_RETRIES,
+            "gift_url": self.DEFAULT_GIFT_URL,
             "cookie": "",
         }
 
