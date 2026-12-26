@@ -20,7 +20,7 @@ class OrpheusEventClaim(_PluginBase):
     plugin_name = "OPS活动领取"
     plugin_desc = "领取 Orpheus 活动礼物并展示领取记录"
     plugin_icon = "https://orpheus.network/favicon.ico"
-    plugin_version = "1.0.8"
+    plugin_version = "1.0.9"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "orpheuseventclaim_"
@@ -230,13 +230,13 @@ class OrpheusEventClaim(_PluginBase):
         has_data = "history" in snapshot
         active = snapshot.get("status") in ("今日待领取", "已领取", "等待开放", "成功") and has_data
         activity = "🟢 状态：进行中" if active else "❔ 状态：未知"
-        lines = ["📋 获取到 1 个活动" if has_data else "📋 活动数据未获取", "━━━━━━━━━━━━━━",
+        lines = ["📋 获取到 1 个活动" if has_data else "📋 活动数据未获取", "━━━━━━━━━━",
                  f"🎉 {snapshot.get('title') or 'OPS Advent Calendar'}", activity,
                  f"✨ 本次执行：{record.get('status') or '未知'}", f"🎁 领取内容：{OrpheusEventClaim._reward_info(record.get('reward') or '')['display'] or '—'}"]
-        lines.append(f"📊 已领取 {len(snapshot['history'])}/过期 —/待开放 —" if has_data else "📊 已领取/过期/待开放：暂无数据")
+        lines.append(f"📊 已领{len(snapshot['history'])} / 过期— / 待开—" if has_data else "📊 暂无数据")
         if record.get("status") == "失败":
             lines.append(f"⚠️ 失败原因：{record.get('message') or '未知错误'}")
-        lines.append("━━━━━━━━━━━━━━")
+        lines.append("━━━━━━━━━━")
         return "\n".join(lines)
 
     def _schedule_failure_retry(self, failed: bool, attempt: int = 0):

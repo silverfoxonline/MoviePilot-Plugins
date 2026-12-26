@@ -69,7 +69,7 @@ class HappyFappyTest(unittest.TestCase):
         self.assertIn("'text': '24'", text)
         self.assertIn("'text': '23'", text)
         notification = plugin._notification_text({"status": "已领取"}, snapshot)
-        self.assertIn("总天数 24 / 已领取 1 / 待开放 23 / 未知 0", notification)
+        self.assertIn("📊 已领1 / 待开23\n📅 共24天 / 未知0", notification)
 
     def test_notification_activity_status_uses_site_date(self):
         snapshot = {"start": "2026-12-01", "end": "2026-12-24", "days": [{"status": "已领取"}]}

@@ -52,7 +52,7 @@ class TLTest(unittest.TestCase):
         with patch.object(self.plugin, "_do_claim", return_value=result), patch.object(
                 self.plugin, "_notification_activity_status", return_value="进行中"):
             self.plugin._claim_reward()
-        self.assertIn("已领取 2/过期 1/待开放 1", self.plugin.post_message.call_args.kwargs["text"])
+        self.assertIn("已领2 / 过期1 / 待开1", self.plugin.post_message.call_args.kwargs["text"])
         self.assertIn("488", str(self.plugin.get_page()))
         self.assertIn("2027-01-01", str(self.plugin.get_page()))
         self.assertFalse(self.plugin.get_form()[1]["use_proxy"])

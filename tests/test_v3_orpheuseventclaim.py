@@ -90,9 +90,9 @@ class OpsTest(unittest.TestCase):
     def test_notification_reports_known_counts_and_failure(self):
         record = {"status": "失败", "message": "验证失败"}
         text = Plugin._notification_text(record, {"title": "Advent", "history": [{"date": "2026-12-01"}]})
-        self.assertIn("📊 已领取 1/过期 —/待开放 —", text)
+        self.assertIn("📊 已领1 / 过期— / 待开—", text)
         self.assertIn("⚠️ 失败原因：验证失败", text)
-        self.assertIn("━━━━━━━━━━━━━━", text)
+        self.assertEqual(text.splitlines().count("━━━━━━━━━━"), 2)
         self.assertIn("暂无数据", Plugin._notification_text(record, {}))
 
     def test_notification_activity_status_reflects_recognized_page(self):

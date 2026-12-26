@@ -65,7 +65,7 @@ class HappyFappyEventClaim(_PluginBase):
     plugin_name = "HP活动领取"
     plugin_desc = "领取 HappyFappy 活动礼物并展示领取记录"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/happyfappy.ico"
-    plugin_version = "1.0.8"
+    plugin_version = "1.0.9"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "happyfappyeventclaim_"
@@ -264,13 +264,17 @@ class HappyFappyEventClaim(_PluginBase):
             icon, activity = ("⏳", "尚未开始") if today < start else ("⛔", "已截止") if today > end else ("🟢", "进行中")
         except (TypeError, ValueError):
             icon, activity = "❔", "未知"
-        lines = ["📋 获取到 1 个活动" if has_data else "📋 活动数据未获取", "━━━━━━━━━━━━━━",
+        lines = ["📋 获取到 1 个活动" if has_data else "📋 活动数据未获取", "━━━━━━━━━━",
                  f"🎉 {snapshot.get('title') or 'HP Advent Calendar'}", f"{icon} 状态：{activity}",
                  f"✨ 本次执行：{record.get('status') or '未知'}", f"🎁 领取内容：{HappyFappyEventClaim._reward_display(record.get('reward') or '') or '—'}"]
-        lines.append(f"📊 总天数 {len(days)} / 已领取 {sum(d.get('status') == '已领取' for d in days)} / 待开放 {sum(d.get('status') == '待开放' for d in days)} / 未知 {sum(d.get('status') == '状态未知' for d in days)}" if has_data else "📊 活动天数/领取状态：暂无数据")
+        if has_data:
+            lines.append(f"📊 已领{sum(d.get('status') == '已领取' for d in days)} / 待开{sum(d.get('status') == '待开放' for d in days)}")
+            lines.append(f"📅 共{len(days)}天 / 未知{sum(d.get('status') == '状态未知' for d in days)}")
+        else:
+            lines.append("📊 暂无数据")
         if record.get("status") == "失败":
             lines.append(f"⚠️ 失败原因：{record.get('message') or '未知错误'}")
-        lines.append("━━━━━━━━━━━━━━")
+        lines.append("━━━━━━━━━━")
         return "\n".join(lines)
 
     def _schedule_failure_retry(self, failed: bool, attempt: int = 0):

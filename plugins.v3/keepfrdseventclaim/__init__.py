@@ -78,7 +78,7 @@ class KeepFrdsEventClaim(_PluginBase):
     plugin_name = "月月活动领取"
     plugin_desc = "领取 KeepFrds 活动礼物并展示领取记录"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/keepfrds.png"
-    plugin_version = "1.0.3"
+    plugin_version = "1.0.4"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "keepfrdseventclaim_"
@@ -247,16 +247,16 @@ class KeepFrdsEventClaim(_PluginBase):
             icon, status = ("⏳", "尚未开始") if now < start else ("⛔", "已截止") if now > end else ("🟢", "进行中")
         except (ValueError, TypeError):
             icon, status = "❔", "未知"
-        lines = ["📋 获取到 1 个活动" if days else "📋 活动数据未获取", "━━━━━━━━━━━━━━",
+        lines = ["📋 获取到 1 个活动" if days else "📋 活动数据未获取", "━━━━━━━━━━",
                  f"🎉 {snapshot.get('title') or '月月活动'}", f"{icon} 状态：{status}",
                  f"✨ 本次执行：{record.get('status') or '未知'}", f"🎁 领取内容：{KeepFrdsEventClaim._reward_info(record.get('reward') or '')['display'] or '—'}"]
         if days:
-            lines.append(f"📊 已领取 {sum(d['status'] == '已领取' for d in days)}/过期 {sum(d['status'] == '已过期未领' for d in days)}/待开放 {sum(d['status'] == '待开放' for d in days)}")
+            lines.append(f"📊 已领{sum(d['status'] == '已领取' for d in days)} / 过期{sum(d['status'] == '已过期未领' for d in days)} / 待开{sum(d['status'] == '待开放' for d in days)}")
         else:
-            lines.append("📊 已领取/过期/待开放：暂无数据")
+            lines.append("📊 暂无数据")
         if record.get("status") == "失败":
             lines.append(f"⚠️ 失败原因：{record.get('message') or '未知错误'}")
-        lines.append("━━━━━━━━━━━━━━")
+        lines.append("━━━━━━━━━━")
         return "\n".join(lines)
 
     def _schedule_failure_retry(self, failed: bool, attempt: int = 0):

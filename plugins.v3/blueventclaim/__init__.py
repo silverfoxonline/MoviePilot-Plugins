@@ -27,7 +27,7 @@ class BLUEventClaim(_PluginBase):
     plugin_name = "BLU活动领取"
     plugin_desc = "通过 BLU 网页接口自动领取当天 Event 奖励"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/blutopia.png"
-    plugin_version = "1.0.15"
+    plugin_version = "1.0.16"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "blueventclaim_"
@@ -261,7 +261,7 @@ class BLUEventClaim(_PluginBase):
     def _notification_text(cls, record: Dict[str, Any], snapshot: Dict[str, Any]) -> str:
         days = snapshot.get("days") or []
         lines = ["📋 获取到 1 个活动" if days else "📋 活动数据未获取",
-                 "━━━━━━━━━━━━━━",
+                 "━━━━━━━━━━",
                  f"🎉 {snapshot.get('event_title') or 'BLU Event'}"]
         status = "已结束" if record.get("status") == "已结束" else cls._notification_activity_status(snapshot)
         lines.append(f"{'🟢' if status == '进行中' else '⛔' if status in ('已截止', '已结束') else '❔'} 状态：{status}")
@@ -271,12 +271,12 @@ class BLUEventClaim(_PluginBase):
             lines.append(f"✨ 本次执行：{record.get('status') or '未知'}")
             lines.append(f"🎁 领取内容：{cls._display_reward(record.get('reward') or '') or '—'}")
             if days:
-                lines.append(f"📊 已领取 {snapshot['claimed_days']}/过期 {snapshot['expired_days']}/待开放 {snapshot['future_days']}")
+                lines.append(f"📊 已领{snapshot['claimed_days']} / 过期{snapshot['expired_days']} / 待开{snapshot['future_days']}")
             else:
-                lines.append("📊 已领取/过期/待开放：暂无数据")
+                lines.append("📊 暂无数据")
         if record.get("status") == "失败":
             lines.append(f"⚠️ 失败原因：{record.get('message') or '未知错误'}")
-        lines.append("━━━━━━━━━━━━━━")
+        lines.append("━━━━━━━━━━")
         return "\n".join(lines)
 
     @classmethod

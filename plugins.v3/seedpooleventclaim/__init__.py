@@ -25,7 +25,7 @@ class SeedpoolEventClaim(_PluginBase):
     plugin_name = "SP活动领取"
     plugin_desc = "自动发现 Seedpool 全部活动，逐个领取当天奖励"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/seedpool.ico"
-    plugin_version = "1.0.13"
+    plugin_version = "1.0.14"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "seedpooleventclaim_"
@@ -685,7 +685,7 @@ class SeedpoolEventClaim(_PluginBase):
             icon, activity_status = self._activity_status(event)
             if event.get("status") == "已结束":
                 icon, activity_status = "⛔", "已过期"
-            lines.extend(["━━━━━━━━━━━━━━", f"🎉 {event.get('event_title') or 'SP Event'}",
+            lines.extend(["━━━━━━━━━━", f"🎉 {event.get('event_title') or 'SP Event'}",
                           f"{icon} 状态：{'已结束' if event.get('status') == '已结束' else '已截止' if activity_status == '已过期' else activity_status}"])
             if activity_status != "已过期":
                 lines.append(f"✨ 本次执行：{event.get('status') or '未知'}")
@@ -694,14 +694,14 @@ class SeedpoolEventClaim(_PluginBase):
                 if days:
                     counts = [sum(day.get("status") == status for day in days)
                               for status in ("已领取", "已过期未领", "待开放")]
-                    lines.append(f"📊 已领取 {counts[0]}/过期 {counts[1]}/待开放 {counts[2]}")
+                    lines.append(f"📊 已领{counts[0]} / 过期{counts[1]} / 待开{counts[2]}")
                 else:
-                    lines.append("📊 已领取/过期/待开放：暂无数据")
+                    lines.append("📊 暂无数据")
             if event.get("status") == "失败":
                 lines.append(f"⚠️ 失败原因：{event.get('message') or '未知错误'}")
         for error in errors:
-            lines.extend(["━━━━━━━━━━━━━━", f"⚠️ 失败原因：{error.get('message') or '未知错误'}"])
-        lines.append("━━━━━━━━━━━━━━")
+            lines.extend(["━━━━━━━━━━", f"⚠️ 失败原因：{error.get('message') or '未知错误'}"])
+        lines.append("━━━━━━━━━━")
         return "\n".join(lines)
 
     def _event_page(self, url: str, snapshot: dict, records: List[dict]) -> List[dict]:
