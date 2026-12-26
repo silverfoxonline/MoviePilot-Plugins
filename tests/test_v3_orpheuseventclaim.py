@@ -36,6 +36,14 @@ CLAIMED = '''<html><body><div id="content"><h1>2026 Advent Calendar</h1>
 
 
 class OpsTest(unittest.TestCase):
+    def test_finished_requires_logged_in_event_page(self):
+        page = '<div id="content"><h1>The event has finished</h1></div>'
+        with self.assertRaises(ValueError):
+            Plugin._parse(page)
+        result = Plugin._parse('<a href="logout.php">Logout</a>' + page)
+        self.assertEqual(result["status"], "已结束")
+        self.assertIsNone(result["claim"])
+
     def test_parse_real_structure(self):
         ready = Plugin._parse(READY)
         self.assertEqual(ready["status"], "今日待领取")

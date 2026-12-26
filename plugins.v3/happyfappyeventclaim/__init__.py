@@ -65,7 +65,7 @@ class HappyFappyEventClaim(_PluginBase):
     plugin_name = "HP活动领取"
     plugin_desc = "领取 HappyFappy 活动礼物并展示领取记录"
     plugin_icon = "https://raw.githubusercontent.com/silverfoxonline/MoviePilot-Plugins/main/icons/event-claim/happyfappy.ico"
-    plugin_version = "1.0.9"
+    plugin_version = "1.0.10"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "happyfappyeventclaim_"
@@ -142,6 +142,9 @@ class HappyFappyEventClaim(_PluginBase):
         data["history"] = [{"date": d["date"], "reward": data["reward"] if d["date"] == today.isoformat() else ""}
                            for d in data["days"] if d["status"] == "已领取"]
         data["claim"] = None
+        if data["site_date"] > data["end"]:
+            data["status"] = "已结束"
+            return data
         forms = calendar.xpath(".//form[@data-event-claim]")
         if len(forms) > 1:
             raise ValueError("存在多个领奖表单，无法安全判断")
@@ -215,6 +218,10 @@ class HappyFappyEventClaim(_PluginBase):
         try:
             if failure_attempt and self._failure_stopping:
                 return
+            previous = self.get_data("snapshot") or {}
+            stopped = previous.get("stopped", False)
+            if stopped and not self._enabled and not onlyonce:
+                return
             if onlyonce:
                 config = self.get_config() or {}
                 if not config.get("onlyonce", self._onlyonce):
@@ -222,7 +229,17 @@ class HappyFappyEventClaim(_PluginBase):
                 self._onlyonce = False
                 self.update_config({**config, "onlyonce": False})
             try:
-                result = self._run()
+                today = datetime.datetime.now(datetime.timezone.utc).date()
+                # 旧版手动关闭时没有停领标记，下一季需重新读取日历。
+                start = datetime.date.fromisoformat(previous["start"]) if previous.get("start") else None
+                new_season = start and today.year > start.year and today.month >= start.month
+                if (not onlyonce and not stopped and not new_season and previous.get("end") and
+                        today > datetime.date.fromisoformat(previous["end"])):
+                    result = {**previous, "site_date": today.isoformat(), "status": "已结束"}
+                else:
+                    result = self._run()
+                if result["status"] == "已结束":
+                    result.update(stopped=True, reward="", message="活动已结束，已停止每日领取")
                 self.save_data("snapshot", result)
             except Exception as err:
                 message = str(err) if isinstance(err, ValueError) else f"请求或处理异常（{type(err).__name__}）"
@@ -231,7 +248,17 @@ class HappyFappyEventClaim(_PluginBase):
             record = {"time": self._now().strftime("%Y-%m-%d %H:%M:%S"), **{k: result.get(k, "") for k in ("status", "message", "reward")}}
             self.save_data("logs", ((self.get_data("logs") or []) + [record])[-100:])
             logger.info(f"[HappyFappyEventClaim] {record['status']}：{record['message']}")
-            if self._notify and (onlyonce or record["status"] in ("成功", "失败")):
+            if record["status"] == "已结束":
+                self._enabled = False
+                self.update_config({**(self.get_config() or {}), "enabled": False, "onlyonce": False})
+                try:
+                    from app.scheduler import Scheduler
+                    Scheduler().remove_plugin_job("HappyFappyEventClaim")
+                except Exception as err:
+                    logger.warning(f"[HappyFappyEventClaim] 移除定时任务失败：{type(err).__name__}")
+                if stopped:
+                    return
+            if self._notify and (onlyonce or record["status"] in ("成功", "失败", "已结束")):
                 self.post_message(mtype=MessageType.SiteMessage, title="【🎁 HP活动奖励】",
                                   text=self._notification_text(record, result))
         finally:
@@ -253,6 +280,8 @@ class HappyFappyEventClaim(_PluginBase):
 
     @staticmethod
     def _notification_text(record: dict, snapshot: dict) -> str:
+        if record.get("status") == "已结束":
+            return f"🎉 {snapshot.get('title') or '活动奖励'}\n━━━━━━━━━━\n⛔ 状态：已结束\n🛑 每日自动领取已停止\n━━━━━━━━━━"
         days = snapshot.get("days") or []
         has_data = bool(days)
         try:
@@ -336,7 +365,7 @@ class HappyFappyEventClaim(_PluginBase):
             {"component": "VRow", "content": [{"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [
                 {"component": "VTextField", "props": {"model": "failure_retries", "label": "失败重试次数", "type": "number", "min": 0, "max": 10,
                     "hint": "默认 3 次；每次间隔 2 分钟，0 表示关闭。"}}]}]},
-            {"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "仅定时或立即运行时访问 HP；打开详情页只读取本地缓存。已领取时读取活动页面一次；需要领取时提交后重新读取核验。随机延迟只影响 Cron 定时任务。"}}
+            {"component": "VAlert", "props": {"type": "info", "variant": "tonal", "text": "仅定时或立即运行时访问 HP；打开详情页只读取本地缓存。已领取时读取活动页面一次；需要领取时提交后重新读取核验。活动结束后自动关闭，下一期重新启用即可。"}}
         ]}], {"enabled": False, "onlyonce": False, "notify": True, "cron": self.DEFAULT_CRON, "random_delay": 0, "cookie": "", "failure_retries": 3}
 
     @staticmethod

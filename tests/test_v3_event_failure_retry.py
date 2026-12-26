@@ -44,6 +44,56 @@ class FakeTimer:
 
 
 class FailureRetryTest(unittest.TestCase):
+    def test_finished_stops_once_and_reopens_next_season(self):
+        for folder in ("happyfappyeventclaim", "keepfrdseventclaim", "orpheuseventclaim"):
+            with self.subTest(plugin=folder):
+                spec = importlib.util.spec_from_file_location(folder, ROOT / "plugins.v3" / folder / "__init__.py")
+                loaded = importlib.util.module_from_spec(spec)
+                scheduler = Mock()
+                with patch.dict(sys.modules, {**STUBS, "app.scheduler": module("app.scheduler", Scheduler=scheduler)}):
+                    spec.loader.exec_module(loaded)
+                    plugin = getattr(loaded, PLUGINS[folder])()
+                    config = {"enabled": True, "cookie": "test"}
+                    data = {"snapshot": {"title": "Advent", "end": "2026-12-24", "history": [{"date": "2026-12-24"}]}}
+                    plugin.get_data = data.get
+                    plugin.save_data = data.__setitem__
+                    plugin.get_config = lambda: config
+                    plugin.update_config = config.update
+                    plugin.post_message = Mock()
+                    plugin.init_plugin(config)
+                    plugin._run = Mock(return_value={"status": "已结束"})
+                    with patch.object(loaded, "datetime", wraps=datetime) as clock:
+                        clock.date = datetime.date
+                        clock.timezone = datetime.timezone
+                        clock.timedelta = datetime.timedelta
+                        instant = datetime.datetime(2026, 12, 24, 15, 59, tzinfo=datetime.timezone.utc)
+                        clock.datetime.now.side_effect = lambda tz=None: instant.astimezone(tz)
+                        if folder != "orpheuseventclaim":
+                            plugin._run.return_value = {**data["snapshot"], "status": "已领取"}
+                            plugin.claim_rewards()
+                            plugin._run.assert_called_once()
+                            plugin._run.reset_mock()
+                            self.assertTrue(config["enabled"])
+                            instant += datetime.timedelta(minutes=1)
+                            if folder == "happyfappyeventclaim":
+                                instant += datetime.timedelta(hours=8)
+                        plugin.claim_rewards()
+                        plugin.claim_rewards()
+                    self.assertEqual(plugin._run.call_count, int(folder == "orpheuseventclaim"))
+                    self.assertFalse(config["enabled"])
+                    self.assertEqual(config["cookie"], "test")
+                    self.assertEqual(plugin.get_service(), [])
+                    self.assertTrue(data["snapshot"]["history"])
+                    scheduler.return_value.remove_plugin_job.assert_called_once_with(PLUGINS[folder])
+                    plugin.post_message.assert_called_once()
+                    self.assertIn("已停止", plugin.post_message.call_args.kwargs["text"])
+                    config["enabled"] = True
+                    plugin.init_plugin(config)
+                    plugin._run = Mock(return_value={"status": "已领取", "title": "New season"})
+                    plugin.claim_rewards()
+                    plugin._run.assert_called_once()
+                    self.assertFalse(data["snapshot"].get("stopped"))
+
     def test_blu_proxy_selection(self):
         spec = importlib.util.spec_from_file_location("blu_proxy", ROOT / "plugins.v3/blueventclaim/__init__.py")
         loaded = importlib.util.module_from_spec(spec)
