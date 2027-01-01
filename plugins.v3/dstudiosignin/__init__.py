@@ -5,6 +5,8 @@ import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 import pytz
+import requests
+from bs4 import BeautifulSoup
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -19,9 +21,9 @@ from app.sdk.utilities import StringUtils
 
 class DStudioSignIn(_PluginBase):
     plugin_name = "DStudio签到"
-    plugin_desc = "自动完成 DStudio 每日签到"
+    plugin_desc = "每日签到后使用当天的免费魔力转盘机会"
     plugin_icon = "signin.png"
-    plugin_version = "3.0.0"
+    plugin_version = "3.0.1"
     plugin_author = "silverfoxonline"
     author_url = "https://github.com/silverfoxonline/MoviePilot-Plugins"
     plugin_config_prefix = "dstudiosignin_"
@@ -152,12 +154,51 @@ class DStudioSignIn(_PluginBase):
 
             stats = self._parse_stats(page_source)
             self.__record_site_result(site_url, started_at, success)
+            if success:
+                try:
+                    stats["wheel"] = self._draw_wheel(request, site)
+                except Exception as err:
+                    stats["wheel"] = f"结果未确认（{type(err).__name__}），请查看转盘记录"
+                message += f"；魔力转盘：{stats['wheel']}"
             self.__finish(success, status, message, stats)
         except Exception as err:
             logger.exception(f"[DStudioSignIn] 签到异常: {err}")
             self.__finish(False, "签到异常", str(err))
         finally:
             self._run_lock.release()
+
+    @staticmethod
+    def _draw_wheel(request, site: dict) -> str:
+        url = "https://dstudio.me/magic-wheel.php"
+        page = request.get_res(url=url, allow_redirects=False)
+        if page is None or page.status_code != 200:
+            return "转盘页访问失败，未抽奖"
+        root = BeautifulSoup(page.text, "html.parser").select_one(".mw[data-phase]")
+        if not root:
+            return "无法识别转盘，未抽奖"
+        if root["data-phase"] == "won":
+            prize = root.select_one(".mw-win span")
+            return "今日已抽" + (f"：{prize.get_text(strip=True)}" if prize else "")
+        form = root.select_one('form.mw-ticket[action="magic-wheel.php"][method="post" i]')
+        note = root.select_one(".mw-note")
+        if (root["data-phase"] != "ready" or not form or not note
+                or "未使用的机会不累积" not in note.get_text(strip=True)):
+            return "无可用免费机会，未抽奖"
+        if re.search(r"付费|扣除|消耗|花费|购买|扣费|支付", root.get_text(strip=True)):
+            return "检测到费用提示，未抽奖"
+        fields = [(field["name"], field.get("value", "")) for field in
+                  form.select('input[name]:not([disabled]):is([type="hidden"], :checked)')]
+        headers = {"Accept": "application/json", "Referer": url, "Cookie": site["cookie"]}
+        if site.get("ua"):
+            headers["User-Agent"] = site["ua"]
+        response = requests.post(url, data=fields, headers=headers, allow_redirects=False,
+                                 proxies=settings.PROXY if site.get("proxy") else None,
+                                 timeout=site.get("timeout") or 60)
+        result = response.json() if response.status_code == 200 else {}
+        slot = result.get("slot")
+        if type(slot) is int and 0 <= slot < 8 and result.get("label"):
+            return f"抽中 {result['label']}"
+        return "抽奖结果未确认，请查看转盘记录"
 
     def __find_site(self) -> Optional[dict]:
         for site in SitesHelper().get_indexers():
@@ -303,6 +344,7 @@ class DStudioSignIn(_PluginBase):
             f"🔥 连续签到：{metric('streak_days', '天')}",
             f"📅 累计签到：{metric('sign_count', '次')}",
             f"🏆 今日排名：{metric('rank')}",
+            f"🎡 魔力转盘：{metric('wheel')}",
             separator,
             f"🕘 签到时间：{finished_at}",
         ])
@@ -376,7 +418,7 @@ class DStudioSignIn(_PluginBase):
                 },
             }]
 
-        headers = ["时间", "状态", "本次魔力", "连续签到", "累计签到", "今日排名"]
+        headers = ["时间", "状态", "本次魔力", "连续签到", "累计签到", "今日排名", "魔力转盘"]
         return [{
             "component": "VCard",
             "props": {
@@ -452,6 +494,7 @@ class DStudioSignIn(_PluginBase):
             metric("streak_days", "🔥"),
             metric("sign_count", "📅"),
             metric("rank", "🏆"),
+            record.get("wheel") or "—",
         ])
         return {
             "component": "tr",
